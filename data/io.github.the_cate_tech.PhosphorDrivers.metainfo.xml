@@ -4,18 +4,21 @@
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>GPL-3.0-or-later</project_license>
   <name>Phosphor Drivers</name>
-  <summary>Set up the NVIDIA driver, safely</summary>
+  <summary>Find what needs a driver, safely</summary>
   <developer id="io.github.the_cate_tech">
     <name>Dennis Godowsky (Cate-Tech)</name>
   </developer>
   <description>
     <p>
-      An NVIDIA card in your PC, but games are slow and video or AI programs can't use it?
-      Drivers notices when NVIDIA's driver is missing, and either sets it up for you or
-      shows you how to do it yourself, command by command.
+      Slow games, no Wi-Fi, a controller that does nothing? Drivers looks at every part of
+      your PC that can need a driver and tells you in plain words how it's doing. If something
+      is missing, it sets it up for you or shows you how to do it yourself.
     </p>
     <ul>
-      <li>Finds the driver that fits your card from a list, and says so when it doesn't know</li>
+      <li>Graphics, Wi-Fi, Bluetooth, network, sound, cameras, controllers and fingerprint readers</li>
+      <li>Sets up NVIDIA's driver, missing firmware, and drivers for Wi-Fi adapters and controllers</li>
+      <li>Says so when a part won't work here, and what does work instead</li>
+      <li>No internet because Wi-Fi is what's missing? It shows the way through your phone</li>
       <li>Shows every step before anything happens</li>
       <li>Adds "Safe Graphics" to the start list first, so a black screen is never the end</li>
       <li>Walks you through Secure Boot's blue screen, with the steps on your phone by QR code</li>
@@ -48,12 +51,16 @@
   </supports>
   <screenshots>
     <screenshot type="default">
-      <caption>What's in your PC, and what to do about it</caption>
+      <caption>What needs you, and what already works</caption>
       <image type="source" width="880" height="740">https://raw.githubusercontent.com/The-Cate-Tech/phosphor-drivers/main/docs/screenshots/overview.png</image>
     </screenshot>
     <screenshot>
       <caption>Every step before anything happens</caption>
       <image type="source" width="880" height="740">https://raw.githubusercontent.com/The-Cate-Tech/phosphor-drivers/main/docs/screenshots/setup.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>One page for every part, in plain words</caption>
+      <image type="source" width="880" height="740">https://raw.githubusercontent.com/The-Cate-Tech/phosphor-drivers/main/docs/screenshots/part.png</image>
     </screenshot>
     <screenshot>
       <caption>Or do it yourself, with every command explained</caption>
@@ -69,6 +76,11 @@
     <color type="primary" scheme_preference="dark">#17613c</color>
   </branding>
   <releases>
+    <release version="0.2.0" date="2026-12-30">
+      <description>
+        <p>Every part that can need a driver gets a plain answer now. Installs missing firmware, and drivers for Wi-Fi adapters and controllers. If a setup fails, everything is put back by itself.</p>
+      </description>
+    </release>
     <release version="0.1.0" date="2026-12-29">
       <description>
         <p>First release: notices an NVIDIA card without a driver, sets it up or shows how, handles Secure Boot, keeps a way back, checks after the restart, and shows the other devices and their drivers.</p>

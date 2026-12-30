@@ -71,7 +71,13 @@ fn go(args: &[String]) -> Result<Value, String> {
     let words: Vec<&str> = args.iter().map(String::as_str).collect();
     let known = matches!(
         words[..],
-        ["setup", _, "video" | "no-video"] | ["trust"] | ["safe-graphics", "on" | "off"] | ["remove"] | ["use-kernel", _] | ["boot-check"]
+        ["setup", _, "video" | "no-video"]
+            | ["trust"]
+            | ["part", _]
+            | ["safe-graphics", "on" | "off"]
+            | ["remove"]
+            | ["use-kernel", _]
+            | ["boot-check"]
     );
     if !known {
         return Err("that isn't a job this helper knows".into());
@@ -80,7 +86,7 @@ fn go(args: &[String]) -> Result<Value, String> {
     if words == ["boot-check"] {
         return boot_check();
     }
-    let what = if words[0] == "use-kernel" {
+    let what = if matches!(words[0], "use-kernel" | "part") {
         text::tame(words[1])
     } else {
         words.get(2).or(words.get(1).filter(|_| words[0] != "setup")).unwrap_or(&"").to_string()
@@ -91,6 +97,7 @@ fn go(args: &[String]) -> Result<Value, String> {
         ["safe-graphics", "on"] => safe_on(&Facts::read().kernel).map(|_| "Safe Graphics is in the start list.".to_string()),
         ["safe-graphics", _] => safe_off().map(|_| "Safe Graphics is out of the start list.".to_string()),
         ["remove"] => remove(),
+        ["part", id] => part(id),
         ["use-kernel", k] => use_kernel(k),
         _ => unreachable!(),
     };
@@ -138,36 +145,27 @@ fn setup(digest: &str, video: bool) -> Result<String, String> {
     let word = if p.key { Some(password()?) } else { None };
 
     step("Making a way back");
+    let had_entry = f.safe_entry;
     safe_on(&p.kernel)?;
-    let note = |packages: &[String]| {
-        state::write(
-            "setup",
-            &Setup { time: text::now(), boot: f.boot_id.clone(), packages: packages.to_vec(), sources: p.sources.clone(), checked: false },
-        )
-    };
-    note(&[])?;
-
-    if !p.sources.is_empty() {
-        step("Adding the package sources");
-        // Rocky's own key, which rpm doesn't know yet on a PC where nothing was ever
-        // installed. The file is part of the system, and it's the one its repositories name.
-        ok(run(&["rpmkeys", "--import", ROCKY_KEY], LONG)?, "the list of trusted signing keys")?;
-        dnf(&["install"], &p.sources)?;
+    if let Err(e) = install(&f, &p) {
+        step("Putting everything back");
+        // Whatever got in goes out again, so a failed setup leaves the PC as it was.
+        let back = if Facts::read().route == Some(Route::Elrepo) { remove().map(|_| ()) } else { drop_sources(&p.sources) };
+        for n in ["setup", "last-good"] {
+            let _ = std::fs::remove_file(format!("{DIR}/{n}.json"));
+        }
+        if !had_entry {
+            let _ = safe_off();
+        }
+        return Err(match back {
+            Ok(()) => format!("{e}. Everything was put back as it was"),
+            Err(b) => {
+                format!("{e}. Putting everything back didn't work either ({b}). The PC still starts; open Phosphor Drivers again after a restart")
+            }
+        });
     }
-    signers()?;
-
-    step("Installing the driver");
-    note(&p.packages)?;
-    dnf(&["--enablerepo=elrepo", "--enablerepo=epel", "install"], &p.packages)?;
-
-    keep_kernels();
-
-    step("Checking it");
     let after = Facts::read();
-    let (k, fits) = after.kernels.first().cloned().ok_or("no kernel can be found")?;
-    if !fits {
-        return Err(format!("the driver was installed, but it doesn't fit the newest kernel ({k}). Take it out again, install the latest updates, restart and try once more"));
-    }
+    let k = after.kernels.first().map(|k| k.0.clone()).unwrap_or_default();
     // ELRepo does this for every kernel it finds. Belt and braces for the one that starts next.
     let image = format!("/boot/vmlinuz-{k}");
     let has = run(&["grubby", &format!("--info={image}")], LONG)?.out.contains("rd.driver.blacklist=nouveau");
@@ -193,6 +191,119 @@ fn setup(digest: &str, video: bool) -> Result<String, String> {
     ))
 }
 
+/// The part of the setup that is taken back if any of it fails.
+fn install(f: &Facts, p: &plan::Plan) -> Result<(), String> {
+    let note = |packages: &[String]| {
+        state::write(
+            "setup",
+            &Setup { time: text::now(), boot: f.boot_id.clone(), packages: packages.to_vec(), sources: p.sources.clone(), checked: false },
+        )
+    };
+    note(&[])?;
+    add_sources(&p.sources)?;
+    signers(&SIGNERS)?;
+
+    step("Installing the driver");
+    note(&p.packages)?;
+    dnf(&["--enablerepo=elrepo", "--enablerepo=epel", "install"], &p.packages)?;
+    keep_kernels();
+
+    step("Checking it");
+    let (k, fits) = Facts::read().kernels.first().cloned().ok_or("no kernel can be found")?;
+    if fits {
+        Ok(())
+    } else {
+        Err(format!("the driver doesn't fit the newest kernel ({k}) yet. ELRepo usually has a matching one within days"))
+    }
+}
+
+fn add_sources(sources: &[String]) -> Result<(), String> {
+    if sources.is_empty() {
+        return Ok(());
+    }
+    step("Adding the package sources");
+    // Rocky's own key, which rpm doesn't know yet on a PC where nothing was ever
+    // installed. The file is part of the system, and it's the one its repositories name.
+    ok(run(&["rpmkeys", "--import", ROCKY_KEY], LONG)?, "the list of trusted signing keys")?;
+    dnf(&["install"], sources)
+}
+
+/// Take out the sources that were added, unless something else came from them since.
+fn drop_sources(sources: &[String]) -> Result<(), String> {
+    let f = Facts::read();
+    for s in sources.iter().filter(|s| f.packages.contains_key(*s)) {
+        let repo = s.trim_end_matches("-release");
+        let from = run(&["dnf", "-q", "-C", "repoquery", "--installed", "--qf", "%{name} %{from_repo}\n"], LONG).map(|o| o.out).unwrap_or_default();
+        let used = from.is_empty() || from.lines().any(|l| l.split_whitespace().nth(1) == Some(repo));
+        if !used {
+            dnf(&["remove"], std::slice::from_ref(s))?;
+        }
+    }
+    Ok(())
+}
+
+/// The packages for one other part: a missing firmware file from Rocky, or a driver from
+/// ELRepo. Only the part's name comes in; what it needs is looked up here.
+fn part(id: &str) -> Result<String, String> {
+    let f = Facts::read();
+    let s = drivers_core::parts::scan(&petra_checks::Real, &f, &judge::judge(&f), false);
+    let d = s.parts.into_iter().find(|d| d.id == id).ok_or("that part isn't in this PC any more. Look again")?;
+    let i = d.install.ok_or("there's nothing to install for that part")?;
+    let word = if i.key { Some(password()?) } else { None };
+    let mut sources = vec![];
+    if i.elrepo {
+        if !f.packages.contains_key("elrepo-release") {
+            sources.push("elrepo-release".to_string());
+        }
+        let go = || -> Result<(), String> {
+            add_sources(&sources)?;
+            signers(&SIGNERS[..1])?;
+            step("Installing the driver");
+            dnf(&["--enablerepo=elrepo", "install"], &i.packages)?;
+            keep_kernels();
+            step("Checking it");
+            let (k, _) = Facts::read().kernels.first().cloned().ok_or("no kernel can be found")?;
+            if fits(&i.packages[0], &k) {
+                Ok(())
+            } else {
+                Err(format!("the driver doesn't fit the newest kernel ({k}) yet. ELRepo usually has a matching one within days"))
+            }
+        };
+        if let Err(e) = go() {
+            step("Putting everything back");
+            if run(&["rpm", "-q", &i.packages[0]], LONG).is_ok_and(|o| o.ok()) {
+                let _ = dnf(&["remove"], &i.packages);
+            }
+            let _ = drop_sources(&sources);
+            return Err(format!("{e}. Everything was put back as it was"));
+        }
+        if let Some(w) = word {
+            step("Handing over the key");
+            trust(&w)?;
+            return Ok("The driver is installed. Restart, and say yes on the blue screen.".into());
+        }
+        return Ok("The driver is installed. Restart to start it.".into());
+    }
+    step("Installing the firmware");
+    ok(run(&["rpmkeys", "--import", ROCKY_KEY], LONG)?, "the list of trusted signing keys")?;
+    dnf(&["install"], &i.packages)?;
+    Ok(format!("{} is installed. Restart to use it.", i.packages.join(" and ")))
+}
+
+/// Every module of this package can be loaded by this kernel.
+fn fits(package: &str, kernel: &str) -> bool {
+    let Ok(l) = run(&["rpm", "-ql", package], LONG) else { return false };
+    let dep = std::fs::read_to_string(format!("/lib/modules/{kernel}/modules.dep")).unwrap_or_default();
+    has_modules(&l.out, &dep)
+}
+
+fn has_modules(files: &str, dep: &str) -> bool {
+    let name = |p: &str| p.rsplit('/').next().unwrap_or("").split(".ko").next().unwrap_or("").to_string();
+    let have: Vec<&str> = dep.lines().filter_map(|l| l.split(':').next()).filter(|p| p.contains("extra/") || p.contains("weak-updates/")).collect();
+    let mut want = files.lines().filter(|l| l.contains(".ko")).map(name).peekable();
+    want.peek().is_some() && want.all(|w| have.iter().any(|h| name(h) == w))
+}
+
 /// The driver can bring a newer kernel along. dnf would call its parts leftovers when the
 /// driver goes, and take the kernel's own drivers with it.
 fn keep_kernels() {
@@ -216,18 +327,18 @@ fn ok(o: run::Out, what: &str) -> Result<(), String> {
 
 /// The two keys come in packages that Rocky signed. They still have to be the ones this
 /// program knows, and only then are they handed to rpm, so dnf has no question left to ask.
-fn signers() -> Result<(), String> {
+fn signers(which: &[(&str, &str, &str)]) -> Result<(), String> {
     // gpg wants a home, and leaves things in it.
     let home = format!("{DIR}/gpg");
     let _ = std::fs::remove_dir_all(&home);
     DirBuilder::new().mode(0o700).create(&home).map_err(|e| format!("{home}: {e}"))?;
-    let r = compare(&home);
+    let r = compare(&home, which);
     let _ = std::fs::remove_dir_all(&home);
     r
 }
 
-fn compare(home: &str) -> Result<(), String> {
-    for (package, file, print) in SIGNERS {
+fn compare(home: &str, which: &[(&str, &str, &str)]) -> Result<(), String> {
+    for &(package, file, print) in which {
         let o = run(
             &[
                 "gpg",
@@ -274,7 +385,7 @@ fn dnf(how: &[&str], packages: &[String]) -> Result<(), String> {
     }
     let l: Vec<&str> = out.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
     if l.iter().any(|l| l.contains("Curl error") || l.contains("Failed to download") || l.contains("No URLs in mirrorlist")) {
-        return Err("a package source can't be reached. Check the internet connection and try again; what's done so far is kept".into());
+        return Err("a package source can't be reached. Check the internet connection and try again".into());
     }
     if l.iter().any(|l| l.contains("Refusing to automatically import keys")) {
         return Err("a package is signed with a key this PC doesn't know, and this app doesn't say yes to that for you. In a terminal, sudo dnf upgrade shows the key and asks".into());
@@ -325,6 +436,11 @@ fn safe_on(kernel: &str) -> Result<(), String> {
         std::fs::rename(&new, &to)
     };
     go().map_err(|e| format!("Safe Graphics couldn't be added to the start list: {e}"))?;
+    // Ask, don't assume: the PC must never start in it by itself.
+    if run(&["grubby", "--default-title"], LONG).is_ok_and(|o| o.out.contains(plan::SAFE_TITLE)) {
+        let _ = std::fs::remove_file(&to);
+        return Err("Safe Graphics would have become the usual start on this PC, so it was taken out again and nothing else was changed".into());
+    }
     state::write("safe-graphics", &json!({ "kernel": kernel, "file": to }))
 }
 
@@ -338,14 +454,36 @@ fn safe_off() -> Result<(), String> {
     Ok(())
 }
 
+/// Exactly one key waits for the blue screen. The callers know that ours does.
+fn only_ours_waits() -> bool {
+    run(&["mokutil", "--list-new"], LONG).is_ok_and(|o| o.out.matches("SHA1 Fingerprint").count() == 1)
+}
+
 /// Hand a signing key to the firmware's list. It only counts after a yes on the blue screen.
 fn trust(password: &str) -> Result<(), String> {
-    let f = Facts::read();
-    let Some((file, k)) = f.key else { return Err("there's no signing key to hand over, or this PC starts without UEFI".into()) };
+    // The NVIDIA driver's key, or ELRepo's for the driver of another part.
+    let keys = |f: Facts| {
+        let other = f.elrepo_key.map(|k| (ELREPO_CERT.to_string(), k));
+        let mut v: Vec<(String, Key)> = f.key.into_iter().chain(other).collect();
+        v.sort_by_key(|k| match k.1 {
+            Key::NotYet => 0,
+            Key::Waiting => 1,
+            Key::Trusted => 2,
+        });
+        v
+    };
+    let Some((file, k)) = keys(Facts::read()).into_iter().next() else {
+        return Err("there's no signing key to hand over, or this PC starts without UEFI".into());
+    };
     match k {
         Key::Trusted => return Ok(()),
+        // A second driver before the restart, or a lost password. The newest password counts,
+        // so whoever looks at the last page has the right one. Requests of others stay.
+        Key::Waiting if only_ours_waits() => {
+            let _ = run(&["mokutil", "--revoke-import"], LONG);
+        }
         Key::Waiting => {
-            return Err("the key is already handed over. Restart, and say yes on the blue screen with the password from the first time".into())
+            return Err("the key is already handed over, together with one from another program. Restart, and say yes on the blue screen with the password from the first time".into())
         }
         Key::NotYet => {}
     }
@@ -368,8 +506,15 @@ fn trust(password: &str) -> Result<(), String> {
     }
     let o = p.wait_with_output().map_err(|e| e.to_string())?;
     // Believe the list, not the answer.
-    match Facts::read().key {
-        Some((_, Key::Waiting | Key::Trusted)) => Ok(()),
+    match keys(Facts::read()).into_iter().find(|x| x.0 == file) {
+        Some((_, Key::Waiting | Key::Trusted)) => {
+            // The blue screen gives up after ten seconds. This one waits.
+            let _ = run(&["mokutil", "--timeout", "-1"], LONG);
+            // Only root can see that a key waits; the window needs to know, too.
+            let boot = std::fs::read_to_string("/proc/sys/kernel/random/boot_id").unwrap_or_default();
+            let _ = state::write("key-handed-over", &boot.trim());
+            Ok(())
+        }
         _ => Err(format!(
             "the key couldn't be handed over: {}",
             text::tame(String::from_utf8_lossy(&o.stderr).lines().last().unwrap_or("mokutil didn't say why"))
@@ -398,15 +543,7 @@ fn remove() -> Result<String, String> {
     step("Taking the driver out");
     keep_kernels();
     dnf(&["remove"], &names)?;
-    // The sources that were added for it, unless something else came from them since.
-    for s in &done.sources {
-        let repo = s.trim_end_matches("-release");
-        let from = run(&["dnf", "-q", "-C", "repoquery", "--installed", "--qf", "%{name} %{from_repo}\n"], LONG).map(|o| o.out).unwrap_or_default();
-        let used = from.is_empty() || from.lines().any(|l| l.split_whitespace().nth(1) == Some(repo));
-        if !used && f.packages.contains_key(s) {
-            let _ = dnf(&["remove"], std::slice::from_ref(s));
-        }
-    }
+    let _ = drop_sources(&done.sources);
     step("Making the start files without it");
     for (k, _) in &f.kernels {
         let image = format!("/boot/initramfs-{k}.img");
@@ -416,9 +553,9 @@ fn remove() -> Result<String, String> {
     }
     // ELRepo takes its own settings out again. This is for the line the setup may have added.
     let _ = run(&["grubby", "--update-kernel=ALL", "--remove-args=nouveau.modeset=0 rd.driver.blacklist=nouveau"], LONG);
-    if matches!(f.key, Some((_, Key::Waiting))) && run(&["mokutil", "--list-new"], LONG).is_ok_and(|o| o.out.matches("SHA1 Fingerprint").count() == 1)
-    {
+    if matches!(f.key, Some((_, Key::Waiting))) && f.kmods.is_empty() && only_ours_waits() {
         let _ = run(&["mokutil", "--revoke-import"], LONG);
+        let _ = std::fs::remove_file(format!("{DIR}/key-handed-over.json"));
     }
     safe_off()?;
     for n in ["setup", "last-good"] {
@@ -440,6 +577,7 @@ fn boot_check() -> Result<Value, String> {
     let mut f = Facts::read();
     let log = run(&["journalctl", "-k", "-b", "-o", "cat", "--no-pager"], LONG).map(|o| o.out).unwrap_or_default();
     state::write("boot", &Boot { boot: f.boot_id.clone(), firmware: missing_firmware(&log) })?;
+    let mut works = false;
     if f.route.is_some() && !f.safe() && f.nvidia().next().is_some() {
         // The driver can take a moment. Without the module or its key, waiting is no use.
         let hope = f.module_for(&f.kernel) && !(f.secure_boot == Some(true) && matches!(f.key, Some((_, Key::NotYet | Key::Waiting))));
@@ -456,17 +594,20 @@ fn boot_check() -> Result<Value, String> {
         if let (true, Some(d)) = (f.smi.as_ref().is_some_and(|s| s.worked), &f.running) {
             state::write("last-good", &LastGood { time: text::now(), kernel: f.kernel.clone(), driver: d.clone() })?;
         }
+        works = v.state == judge::State::Works;
         say(&v.title);
     }
     if let Some(mut s) = f.setup.take().filter(|s| s.boot != f.boot_id && !s.checked) {
         s.checked = true;
         state::write("setup", &s)?;
     }
-    // Updates remove old kernels. Safe Graphics must not point at one that's gone.
+    // Updates remove old kernels, but never the one that runs. So after a good start, Safe
+    // Graphics moves to it, and can't point at one that's gone when a new one has trouble.
     if let Some(v) = state::read::<Value>("safe-graphics") {
         let k = v["kernel"].as_str().unwrap_or("");
         let there = Path::new(v["file"].as_str().unwrap_or("")).exists();
-        if !f.safe() && (!there || !f.kernels.iter().any(|x| x.0 == k)) {
+        let gone = !there || !f.kernels.iter().any(|x| x.0 == k);
+        if !f.safe() && (gone || (works && k != f.kernel)) {
             safe_on(&f.kernel)?;
             say("Safe Graphics now starts the kernel that's running");
         }
@@ -498,12 +639,20 @@ mod tests {
     #[test]
     fn every_job_has_its_own_permission() {
         let p = include_str!("../../../data/io.github.the_cate_tech.PhosphorDrivers.policy");
-        for j in ["setup", "trust", "safe-graphics", "remove", "use-kernel"] {
+        for j in ["setup", "trust", "part", "safe-graphics", "remove", "use-kernel"] {
             assert!(p.contains(&format!("<action id=\"io.github.the_cate_tech.PhosphorDrivers.{j}\">")), "{j}");
             assert!(p.contains(&format!("exec.argv1\">{j}<")), "{j}");
         }
-        assert_eq!(p.matches("<action id=").count(), 5);
+        assert_eq!(p.matches("<action id=").count(), 6);
         assert!(!p.contains(">yes<"), "nothing runs as root without a password");
+    }
+
+    #[test]
+    fn a_driver_that_fits() {
+        let files = "/lib/modules/6.12.0-1/extra/xpad/xpad.ko\n/usr/share/doc/kmod-xpad\n";
+        assert!(has_modules(files, "weak-updates/xpad/xpad.ko.xz: kernel/a.ko\nkernel/b.ko:"));
+        assert!(!has_modules(files, "kernel/xpad.ko: kernel/a.ko"), "the kernel's own one isn't it");
+        assert!(!has_modules("/usr/share/doc/x\n", "extra/xpad.ko:"));
     }
 
     #[test]

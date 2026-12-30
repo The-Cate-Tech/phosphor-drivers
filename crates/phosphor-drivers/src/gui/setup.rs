@@ -13,7 +13,7 @@ use phosphor_drivers::runner::{self, Done};
 use qrcodegen::{QrCode, QrCodeEcc};
 use std::rc::Rc;
 
-fn push(w: &Rc<Window>, title: &str, tag: &str, body: &gtk::ScrolledWindow, foot: Option<&gtk::Box>, back: bool) {
+pub fn push(w: &Rc<Window>, title: &str, tag: &str, body: &gtk::ScrolledWindow, foot: Option<&gtk::Box>, back: bool) {
     let v = adw::ToolbarView::new();
     v.add_top_bar(&adw::HeaderBar::builder().show_back_button(back).build());
     v.set_content(Some(body));
@@ -34,8 +34,8 @@ fn push(w: &Rc<Window>, title: &str, tag: &str, body: &gtk::ScrolledWindow, foot
 }
 
 fn planned(w: &Rc<Window>, video: bool) -> Option<Plan> {
-    let f = w.facts.borrow().clone()?;
-    match plan::plan(&f, video) {
+    let l = w.look.borrow().clone()?;
+    match plan::plan(&l.facts, video) {
         Ok(p) => Some(p),
         Err(e) => {
             tell(w, "This can't be set up here", &e);
@@ -67,8 +67,8 @@ fn licence(b: &gtk::Box) {
 }
 
 fn intro(b: &gtk::Box, w: &Rc<Window>, p: &Plan) {
-    if let Some(f) = w.facts.borrow().as_ref() {
-        b.append(&text(&f.nvidia().map(|c| c.name.clone()).collect::<Vec<_>>().join("\n"), "word"));
+    if let Some(l) = w.look.borrow().as_ref() {
+        b.append(&text(&l.facts.nvidia().map(|c| c.name.clone()).collect::<Vec<_>>().join("\n"), "word"));
     }
     p.notes.iter().for_each(|n| b.append(&text(n, "dim-label")));
     p.blocked.iter().for_each(|n| b.append(&text(n, "warn")));
@@ -90,41 +90,68 @@ pub fn how(w: &Rc<Window>) {
     push(w, "Show me how", "how", &s, None, true);
 }
 
-/// The password for the blue screen, twice.
-struct Word {
+/// The password for the blue screen: a code from here, or one's own, typed twice.
+pub struct Word {
+    code: String,
+    own: gtk::Expander,
     a: adw::PasswordEntryRow,
     b: adw::PasswordEntryRow,
     note: gtk::Label,
 }
 
 impl Word {
-    fn new(b: &gtk::Box) -> Word {
+    pub fn new(b: &gtk::Box) -> Word {
         b.append(&text("A PASSWORD FOR THE BLUE SCREEN", "section"));
-        b.append(&text("Secure Boot is on, so after the restart a blue screen asks whether to trust the driver's key. Make up a password for it, 8 to 16 digits. You type it there once and never need it again. It isn't saved anywhere, so remember it until then.", ""));
+        b.append(&text("Secure Boot is on, so after the restart a blue screen asks whether to trust the driver's key, once. It wants this password. You'll see it again before you restart, so you can take a picture. It isn't saved anywhere.", ""));
+        let code = runner::new_code();
+        let show = text(&runner::grouped(&code), "title-1 numeric");
+        show.set_selectable(true);
+        show.set_focusable(false);
+        b.append(&show);
         let l = rows();
+        let own = gtk::Expander::builder().label("I'd rather make up my own").expanded(code.is_empty()).build();
         let w = Word {
-            a: adw::PasswordEntryRow::builder().title("Password").build(),
+            code,
+            own,
+            a: adw::PasswordEntryRow::builder().title("Password, 8 to 16 digits").build(),
             b: adw::PasswordEntryRow::builder().title("Once more").build(),
             note: text("", "dim-label"),
         };
         l.append(&w.a);
         l.append(&w.b);
-        b.append(&l);
+        l.set_margin_top(8);
+        w.own.set_child(Some(&l));
+        b.append(&w.own);
         w.note.set_visible(false);
         b.append(&w.note);
         w
     }
-    /// Keep the button off until the two fit.
-    fn watch(&self, go: &gtk::Button) {
-        go.set_sensitive(false);
+    /// What was chosen; the fields are empty afterwards.
+    pub fn take(&self) -> String {
+        let own = self.a.text().to_string();
+        self.a.set_text("");
+        self.b.set_text("");
+        if own.is_empty() {
+            self.code.clone()
+        } else {
+            own
+        }
+    }
+    /// Keep the button off while there's a half-typed one.
+    pub fn watch(&self, go: &gtk::Button) {
+        let have = !self.code.is_empty();
+        go.set_sensitive(have);
         for e in [&self.a, &self.b] {
             let (a, b, n, go) = (self.a.clone(), self.b.clone(), self.note.clone(), go.clone());
             e.connect_changed(move |_| {
                 let (x, y) = (a.text(), b.text());
+                if x.is_empty() && y.is_empty() {
+                    go.set_sensitive(have);
+                    return n.set_visible(false);
+                }
                 let t = runner::word_trouble(&x, &y);
                 go.set_sensitive(t.is_none());
                 let said = match t {
-                    Some(_) if x.is_empty() => "",
                     // Still typing the second one.
                     Some(t) if x.len() < 8 || y.len() >= x.len() => t,
                     Some(_) => "",
@@ -179,17 +206,14 @@ pub fn plan_page(w: &Rc<Window>) {
     go.connect_clicked(move |_| {
         let Some(w) = w1.upgrade() else { return };
         let Some(p) = planned(&w, video.is_active()) else { return };
-        let (v, k, t) = (video.is_active(), p.key, word.as_ref().map(|x| x.a.text().to_string()).unwrap_or_default());
-        if let Some(x) = &word {
-            x.a.set_text("");
-            x.b.set_text("");
-        }
+        let (v, k, t) = (video.is_active(), p.key, word.as_ref().map(|x| x.take()).unwrap_or_default());
+        let code = t.clone();
         run(
             &w,
             "Setting up the driver",
             "This takes a few minutes: about 300 MB are fetched and installed. You can keep using the PC. Long pauses are normal, above all near the end. Don't switch it off.",
             move |line| runner::setup(&p, v, &t, false, line),
-            move |w, d| ready(w, &d.output, k),
+            move |w, d| ready(w, &d.output, k.then_some(code.as_str()), true),
         );
     });
     bar.append(&go);
@@ -197,7 +221,7 @@ pub fn plan_page(w: &Rc<Window>) {
 }
 
 /// The page that shows a longer job while it runs.
-fn run(
+pub fn run(
     w: &Rc<Window>,
     title: &'static str,
     about: &str,
@@ -205,7 +229,7 @@ fn run(
     then: impl FnOnce(&Rc<Window>, Done) + 'static,
 ) {
     if demo::on() {
-        return then(w, Done { worked: true, output: "NVIDIA's driver 595.112.13 is installed.".into() });
+        return then(w, Done { worked: true, output: "This is the demo, so nothing was changed.".into() });
     }
     if w.busy.replace(true) {
         return w.say("One thing at a time: a change is still being made.");
@@ -269,7 +293,8 @@ fn run(
 }
 
 /// Installed. What happens at the restart, for the phone and in words.
-fn ready(w: &Rc<Window>, said: &str, key: bool) {
+pub fn ready(w: &Rc<Window>, said: &str, word: Option<&str>, nvidia: bool) {
+    let key = word.is_some();
     let (s, b) = page();
     b.append(&text(if key { "Almost there: one blue screen" } else { "Installed. Now restart" }, "title-2"));
     b.append(&text(said, "good"));
@@ -280,14 +305,27 @@ fn ready(w: &Rc<Window>, said: &str, key: bool) {
             l.append(&crate::dialogs::row(&format!("{}. {t}", i + 1), ""));
         }
         b.append(&l);
+        if let Some(c) = word {
+            let x = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(4).css_classes(["sheet"]).build();
+            x.append(&text("The password for the blue screen. Take a picture of it:", ""));
+            let n = text(&runner::grouped(c), "title-1 numeric");
+            n.set_selectable(true);
+            n.set_focusable(false);
+            x.append(&n);
+            b.append(&x);
+        }
     }
-    b.append(&phone(w, key));
-    b.append(&text(
+    if key || nvidia {
+        b.append(&phone(w, key));
+    }
+    if nvidia {
+        b.append(&text(
         "The start list shows for ten seconds this once. Leave it alone; \"Safe Graphics\" at the bottom is your way back if the screen stays black.",
         "dim-label",
     ));
-    b.append(&text("Do you use Flatpak apps, such as Steam from Flathub? After the restart, this gets them the matching driver:", "dim-label"));
-    b.append(&code(w, "flatpak update"));
+        b.append(&text("Do you use Flatpak apps, such as Steam from Flathub? After the restart, this gets them the matching driver:", "dim-label"));
+        b.append(&code(w, "flatpak update"));
+    }
     let bar = gtk::Box::builder().spacing(8).halign(gtk::Align::End).build();
     let w1 = Rc::downgrade(w);
     bar.append(&button("Later", "", move |_| {
@@ -347,8 +385,9 @@ pub fn trust(w: &Rc<Window>) {
     let w1 = Rc::downgrade(w);
     go.connect_clicked(move |_| {
         let Some(w) = w1.upgrade() else { return };
-        let t = word.a.text().to_string();
-        run(&w, "Handing over the key", "", move |_| runner::trust(&t, false), |w, d| ready(w, &d.output, true));
+        let t = word.take();
+        let code = t.clone();
+        run(&w, "Handing over the key", "", move |_| runner::trust(&t, false), move |w, d| ready(w, &d.output, Some(&code), false));
     });
     bar.append(&go);
     push(w, "Secure Boot", "trust", &s, Some(&bar), true);

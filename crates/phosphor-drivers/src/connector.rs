@@ -7,22 +7,40 @@
 
 use crate::bus::{err, ok};
 use crate::settings::Settings;
-use drivers_core::judge::{judge, State};
-use drivers_core::{demo, plan};
+use crate::Look;
+use drivers_core::judge::State;
+use drivers_core::{demo, judge::judge, plan};
 use serde_json::{json, Value};
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::UnixStream;
 use std::process::{Command, Stdio};
 
 /// Every tool that only reads. `None`: it's another one.
-pub fn read(tool: &str) -> Option<Value> {
+pub fn read(tool: &str, args: &Value) -> Option<Value> {
     let f = demo::facts();
     let several = f.cards.len() > 1;
     Some(match tool {
-        "inventory" => ok(json!({
-            "cards": f.cards.iter().map(|c| json!({ "name": c.name, "driver": c.driver, "role": c.role(several) })).collect::<Vec<_>>(),
-            "devices": f.devices.iter().map(|d| json!({ "kind": d.kind, "name": d.name, "driver": d.driver, "state": d.works, "missing_firmware": d.firmware })).collect::<Vec<_>>(),
-        })),
+        "inventory" => {
+            let l = Look::now(false);
+            ok(json!({
+                "summary": l.scan.headline(),
+                "cards": f.cards.iter().map(|c| json!({ "name": c.name, "driver": c.driver, "role": c.role(several) })).collect::<Vec<_>>(),
+                "parts": l.scan.parts.iter().map(|p| json!({ "id": p.id, "kind": p.area, "name": p.model, "state": p.state })).collect::<Vec<_>>(),
+                "not_seen": l.scan.blind,
+            }))
+        }
+        "explain" => {
+            let l = Look::now(false);
+            match l.part(args["id"].as_str().unwrap_or("")) {
+                // Evidence can hold a line from the log, and a log can hold anything.
+                Ok(p) => ok(json!({
+                    "id": p.id, "name": p.model, "state": p.state, "answer": p.answer, "app": p.app,
+                    "the_user_can": p.fixes.iter().map(|x| json!({ "id": x.id, "title": x.title })).collect::<Vec<_>>(),
+                    "by_hand": p.steps,
+                })),
+                Err(e) => err(e),
+            }
+        }
         "status" => {
             let v = judge(&f);
             ok(json!({
@@ -45,33 +63,47 @@ pub fn call(tool: &str, args: &str) -> Value {
     if !args.trim().is_empty() && !serde_json::from_str::<Value>(args).is_ok_and(|v| v.is_object()) {
         return err("The arguments have to be one JSON object");
     }
-    match read(tool) {
+    let args = serde_json::from_str(args).unwrap_or(Value::Null);
+    match read(tool, &args) {
         Some(v) => v,
-        None if tool == "propose_install" => propose(),
+        None if tool == "propose_install" => propose(args["id"].as_str().unwrap_or("")),
         None => err(format!("no such tool: {tool}")),
     }
 }
 
-/// Is there something to propose? The error says why not.
-pub fn proposable() -> Result<(), String> {
+/// Is there something to propose? The error says why not. Gives back the part's full name,
+/// or nothing for the NVIDIA driver.
+pub fn proposable(id: &str) -> Result<String, String> {
+    if !id.is_empty() {
+        let l = Look::now(false);
+        let p = l.part(id)?;
+        if p.install.is_some() {
+            return Ok(p.id.clone());
+        }
+        if !p.fixes.iter().any(|x| x.id == "nvidia-setup") {
+            return Err(format!("There's nothing to install for that part. {}", p.answer));
+        }
+    }
     let f = demo::facts();
     let v = judge(&f);
     if v.state == State::Missing && plan::plan(&f, true).is_ok() {
-        Ok(())
+        Ok(String::new())
     } else {
         Err(format!("There's nothing to install: {}. {}", v.title, v.text))
     }
 }
 
 /// Put the setup on the user's screen: in the window that's open, or in a new one.
-fn propose() -> Value {
-    if let Err(e) = proposable() {
-        return err(e);
-    }
+fn propose(id: &str) -> Value {
+    let id = match proposable(id) {
+        Ok(i) => i,
+        Err(e) => return err(e),
+    };
     if let Some(mut s) = crate::bus::path().and_then(|p| UnixStream::connect(p).ok()) {
         let _ = s.set_read_timeout(Some(std::time::Duration::from_secs(10)));
         let mut l = String::new();
-        if s.write_all(b"{\"id\":1,\"tool\":\"propose_install\",\"args\":{}}\n").is_ok() && BufReader::new(s).read_line(&mut l).is_ok() {
+        let q = json!({ "id": 1, "tool": "propose_install", "args": { "id": id } });
+        if s.write_all(format!("{q}\n").as_bytes()).is_ok() && BufReader::new(s).read_line(&mut l).is_ok() {
             if let Ok(mut v) = serde_json::from_str::<Value>(&l) {
                 if let Some(o) = v.as_object_mut() {
                     o.remove("id");
@@ -83,7 +115,7 @@ fn propose() -> Value {
     let screen = ["WAYLAND_DISPLAY", "DISPLAY"].iter().any(|v| std::env::var_os(v).is_some_and(|v| !v.is_empty()));
     let opened = screen
         && Command::new("/usr/libexec/phosphor-drivers-window")
-            .arg("--suggest")
+            .arg(format!("--suggest={id}"))
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null())
@@ -109,6 +141,8 @@ mod tests {
         let v: Value = serde_json::from_str(include_str!("../../../data/phosphor-drivers.tools.json")).unwrap();
         assert_eq!((v["format"].as_i64(), v["id"].as_str()), (Some(1), Some(crate::APP_ID)));
         assert_eq!(v["asks_user"], json!([]));
-        assert!(read("setup").is_none() && read("propose_install").is_none());
+        assert!(read("setup", &Value::Null).is_none() && read("part", &Value::Null).is_none() && read("propose_install", &Value::Null).is_none());
+        // Every kind of trouble has a name that Phosphor Help can count on.
+        assert_eq!(serde_json::to_value(drivers_core::parts::Area::Wifi).unwrap(), "wifi");
     }
 }

@@ -8,10 +8,12 @@ pub mod cards;
 pub mod demo;
 pub mod facts;
 pub mod judge;
+pub mod parts;
 pub mod plan;
 pub mod run;
 pub mod safe;
 pub mod state;
+pub mod tables;
 pub mod text;
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

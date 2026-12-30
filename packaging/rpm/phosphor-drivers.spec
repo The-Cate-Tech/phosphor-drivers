@@ -3,7 +3,7 @@
 #
 # RPM for RHEL 10 / Rocky 10 / AlmaLinux 10. Built offline from the vendored
 # tarball, which carries this spec:
-#   rpmbuild -ta phosphor-drivers-0.1.0-vendored.tar.gz
+#   rpmbuild -ta phosphor-drivers-0.2.0-vendored.tar.gz
 %global debug_package %{nil}
 %global app_id io.github.the_cate_tech.PhosphorDrivers
 # The window's libraries are recommended, not required: a black screen must be fixable from
@@ -11,9 +11,9 @@
 %global __requires_exclude_from ^%{_libexecdir}/phosphor-drivers-window$
 
 Name:           phosphor-drivers
-Version:        0.1.0
+Version:        0.2.0
 Release:        1%{?dist}
-Summary:        Set up the NVIDIA driver, or see how, with a way back
+Summary:        Finds what needs a driver and sets it up, with a way back
 # Drivers with its Rust crates (THIRD-PARTY.md). The card list is derived from NVIDIA's
 # supported-gpus.json (Zlib). NVIDIA's driver itself is not in here.
 License:        GPL-3.0-or-later AND MIT AND (MIT OR Apache-2.0) AND Apache-2.0 AND (Unlicense OR MIT) AND Unicode-3.0 AND BSD-3-Clause AND Zlib
@@ -48,12 +48,12 @@ Recommends:     libadwaita >= 1.5
 Recommends:     libglvnd-gles
 
 %description
-Notices when an NVIDIA card has no driver and sets it up from ELRepo, or shows how
-to do it by hand, command by command. Adds a Safe Graphics line to the start list
-first, helps with Secure Boot's blue screen, looks after the restart whether it
-worked, and takes the driver out again. Also shows the other devices and their
-drivers. Has a window and a terminal mode. NVIDIA's driver is not included. No
-telemetry.
+Looks at every part of the PC that can need a driver and gives each one a plain
+answer. Sets up the NVIDIA driver from ELRepo, installs missing firmware and drivers
+for Wi-Fi adapters and controllers, or shows how to do it by hand. Adds a Safe
+Graphics line to the start list first, helps with Secure Boot's blue screen, looks
+after the restart whether it worked, and takes the driver out again. Has a window and
+a terminal mode. NVIDIA's driver is not included. No telemetry.
 
 %prep
 %autosetup
@@ -108,5 +108,10 @@ fi
 %dir %{_sharedstatedir}/phosphor-drivers
 
 %changelog
+* Wed Dec 30 2026 Dennis Walter Godowsky - 0.2.0-1
+- An answer for every part that can need a driver, not only NVIDIA cards
+- Installs missing firmware, and drivers from ELRepo for Wi-Fi adapters and controllers
+- Puts everything back by itself if a setup fails
+
 * Tue Dec 29 2026 Dennis Walter Godowsky - 0.1.0-1
 - First release

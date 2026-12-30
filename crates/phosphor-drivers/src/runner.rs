@@ -103,6 +103,10 @@ pub fn setup(p: &Plan, video: bool, word: &str, terminal: bool, line: &dyn Fn(&s
 pub fn trust(word: &str, terminal: bool) -> Result<Done, String> {
     helper(&["trust"], word, terminal, &|_| {})
 }
+/// What one other part needs. The helper looks up the packages itself.
+pub fn part(id: &str, word: &str, terminal: bool, line: &dyn Fn(&str)) -> Result<Done, String> {
+    helper(&["part", id], word, terminal, line)
+}
 pub fn safe_graphics(on: bool, terminal: bool) -> Result<Done, String> {
     helper(&["safe-graphics", if on { "on" } else { "off" }], "", terminal, &|_| {})
 }
@@ -111,6 +115,30 @@ pub fn remove(terminal: bool, line: &dyn Fn(&str)) -> Result<Done, String> {
 }
 pub fn use_kernel(kernel: &str, terminal: bool) -> Result<Done, String> {
     helper(&["use-kernel", kernel], "", terminal, &|_| {})
+}
+
+/// Eight digits for the blue screen, so nobody has to make something up.
+pub fn new_code() -> String {
+    let mut b = [0u8; 64];
+    if std::fs::File::open("/dev/urandom").and_then(|mut f| f.read_exact(&mut b)).is_err() {
+        return String::new();
+    }
+    // 250 and up would make some digits come more often.
+    let c: String = b.iter().filter(|x| **x < 250).take(8).map(|x| (b'0' + x % 10) as char).collect();
+    if c.len() == 8 {
+        c
+    } else {
+        String::new()
+    }
+}
+
+/// `4821 9073`: easier to read off a phone.
+pub fn grouped(code: &str) -> String {
+    if code.len() == 8 && !word_risky(code) {
+        format!("{} {}", &code[..4], &code[4..])
+    } else {
+        code.into()
+    }
 }
 
 /// Why this can't be the password for the blue screen, if it can't.
@@ -139,6 +167,13 @@ mod tests {
     fn a_refusal_is_not_a_breakdown() {
         assert!(refused("Error executing command as another user: Not authorized\n\nThis incident has been reported."));
         assert!(!refused("Error executing command as another user: No authentication agent found."));
+    }
+
+    #[test]
+    fn a_code_for_the_blue_screen() {
+        let (a, b) = (new_code(), new_code());
+        assert!(word_trouble(&a, &a).is_none() && !word_risky(&a) && a != b);
+        assert_eq!((grouped("48219073"), grouped("abc12345")), ("4821 9073".into(), "abc12345".into()));
     }
 
     #[test]

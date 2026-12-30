@@ -12,3 +12,4 @@ rust-version.workspace = true
 drivers-core.workspace = true
 serde_json.workspace = true
 libc.workspace = true
+petra-checks.workspace = true

@@ -7,6 +7,7 @@
 //! before any window exists unless there's something worth saying.
 
 mod dialogs;
+mod parts;
 mod setup;
 mod theme;
 mod window;
@@ -49,7 +50,9 @@ fn main() -> glib::ExitCode {
         return glib::ExitCode::from(2);
     }
     let arg = |n: &str| std::env::args().any(|a| a == n);
-    let (by_itself, suggest) = (arg("--notice"), arg("--suggest"));
+    let by_itself = arg("--notice");
+    // `--suggest=`: the NVIDIA setup; with a name behind it, that part.
+    let suggest = std::env::args().find_map(|a| a.strip_prefix("--suggest").map(|r| r.trim_start_matches('=').to_string()));
     if by_itself {
         if !demo::on() {
             // Let the desktop finish starting first.
@@ -57,7 +60,8 @@ fn main() -> glib::ExitCode {
         }
         let Ok(s) = Settings::read() else { return glib::ExitCode::SUCCESS };
         let f = demo::facts();
-        if !notice::due(&f, &judge(&f), &s, text::now()) {
+        let v = judge(&f);
+        if !notice::due(&f, &v, &s, text::now()) && notice::part(&demo::scan(&f, &v, false), &s).is_none() {
             return glib::ExitCode::SUCCESS;
         }
     }
@@ -69,7 +73,7 @@ fn main() -> glib::ExitCode {
     app.connect_activate(move |a| {
         let have = WINDOW.with(|w| w.borrow().clone());
         let w = have.unwrap_or_else(|| {
-            let w = window::Window::new(a, by_itself, suggest);
+            let w = window::Window::new(a, by_itself, suggest.clone());
             WINDOW.with(|x| *x.borrow_mut() = Some(w.clone()));
             w
         });

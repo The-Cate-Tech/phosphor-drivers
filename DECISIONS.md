@@ -111,3 +111,37 @@ The second open question stays with Dennis; see OPEN-QUESTIONS.md. Until then Dr
 ### D24. Taking the driver out never takes a kernel along (2026-12-29)
 
 The driver can bring a newer kernel. dnf then counts that kernel's modules as the driver's leftovers and removes them with it, which leaves a kernel that starts without Wi-Fi and much else. Found in a test. Every installed kernel is marked as wanted before the setup ends and before a removal starts.
+
+### D25. The driver comes from ELRepo (2026-12-30)
+
+Settles D12. Dennis was shown both sides again, with the note that the earlier advice for NVIDIA's own source had missed ELRepo's ready-built, signed packages. He chose to merge the two builds on ELRepo's side.
+
+### D26. Two builds became one (2026-12-30)
+
+Two chats built Drivers on the same evening. Dennis asked for the best of both as one RPM.
+
+| From the first build (0.1.0) | From the other (branch `wide-detection`) |
+|---|---|
+| ELRepo, the card list, the plan that's shown and compared | Looking at every part, with five answers and stable ids |
+| The verdict on the card, "Show me how", the question after login | Pages for each part, the phone, the report |
+| Last seen working, starting an older kernel | Putting everything back after a failed setup |
+| Safe Graphics as a copy of the kernel's entry | Blocking the drivers in the kernel itself, asking which start is the usual one |
+| Your own password for the blue screen | A ready-made code, and a blue screen that waits |
+
+Left behind: NVIDIA's own source and building on the PC, and the hook on kernel updates (D29 does its job).
+
+### D27. Drivers for other parts (2026-12-30)
+
+The helper takes only a part's id, looks at the PC again, and finds the packages in its own tables: firmware from Rocky, and the drivers ELRepo ships for hardware Red Hat left out (`elrepo-el10.tsv`, made from the packages themselves). Drive controllers are explained and never changed, because a mistake there costs files. ELRepo's `kmod-wl` claims every Wi-Fi card; the table limits it to Broadcom's.
+
+### D28. The app makes up the password for the blue screen (2026-12-30)
+
+Changes D18. Eight random digits, shown before and after, so there's nothing to invent and nothing to forget. Making up your own is one click away. It's still passed on and never kept, and it isn't in the QR code. The blue screen waits (`mokutil --timeout -1`) instead of leaving after ten seconds.
+
+### D29. Safe Graphics follows the kernel that works (2026-12-30)
+
+Changes D17. Updates never remove the running kernel. So after each good start the entry moves to it, and can't point at a kernel that's gone just when a new one has trouble. The drivers are kept out with `module_blacklist`, the kernel's own no. `modprobe.blacklist` only stops the automatic way, and NVIDIA's tools load the driver by name.
+
+### D30. Shared reading code from Phosphor Doctor (2026-12-30)
+
+`petra-checks`, pinned to one commit: reading a PC in a way that can be tested with made-up ones, the kernel's log, and taking personal details out of a report. The same words mean the same thing in Doctor, Drivers and later Help.

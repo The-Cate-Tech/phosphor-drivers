@@ -41,7 +41,12 @@ pub fn text(from: &str, kernel: &str) -> String {
             "options" => {
                 let keep: Vec<&str> = v
                     .split_whitespace()
-                    .filter(|w| !matches!(*w, "quiet" | "rhgb") && !w.starts_with("nvidia") && !w.starts_with("modprobe.blacklist="))
+                    .filter(|w| {
+                        !matches!(*w, "quiet" | "rhgb")
+                            && !w.starts_with("nvidia")
+                            && !w.starts_with("modprobe.blacklist=")
+                            && !w.starts_with("module_blacklist=")
+                    })
                     .collect();
                 out.push_str(&format!("options {} {SAFE_ARGS} {SAFE_MARK}\n", keep.join(" ")));
             }

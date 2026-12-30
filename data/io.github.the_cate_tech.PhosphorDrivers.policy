@@ -32,6 +32,17 @@
     <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/phosphor-drivers-helper</annotate>
     <annotate key="org.freedesktop.policykit.exec.argv1">trust</annotate>
   </action>
+  <action id="io.github.the_cate_tech.PhosphorDrivers.part">
+    <description>Install what a part of the PC needs</description>
+    <message>Phosphor Drivers needs your permission to install what a part of this PC needs.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/phosphor-drivers-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">part</annotate>
+  </action>
   <action id="io.github.the_cate_tech.PhosphorDrivers.safe-graphics">
     <description>Change the Safe Graphics entry</description>
     <message>Phosphor Drivers needs your permission to change the Safe Graphics entry in the start list.</message>

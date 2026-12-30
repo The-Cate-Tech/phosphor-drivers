@@ -54,6 +54,7 @@ pub fn history(w: &Rc<Window>) {
         for e in all.iter().rev().take(100) {
             let t = match e.job.as_str() {
                 "setup" => "Set up the NVIDIA driver".into(),
+                "part" => format!("Installed what {} needs", e.what),
                 "trust" => "Handed over the Secure Boot key".into(),
                 "remove" => "Took the driver out".into(),
                 "safe-graphics" => format!("Safe Graphics {}", e.what),
@@ -85,7 +86,7 @@ pub fn settings(w: &Rc<Window>) {
     l.append(&look);
     let say = adw::SwitchRow::builder()
         .title("Tell me after logging in")
-        .subtitle("When a graphics card has no driver, or its driver stopped working. Otherwise nothing opens and nothing stays running.")
+        .subtitle("When a part has no driver and this app can help, or the graphics driver stopped working. Otherwise nothing opens and nothing stays running.")
         .active(w.settings.borrow().notice)
         .build();
     let w1 = w.clone();
@@ -96,7 +97,7 @@ pub fn settings(w: &Rc<Window>) {
     l.append(&say);
     let link = adw::SwitchRow::builder()
         .title("Phosphor Link")
-        .subtitle("Lets Phosphor and AI models running on this PC read which cards and devices are in it and how they're doing, and put the driver setup on your screen. They can't change anything.")
+        .subtitle("Lets Phosphor and AI models running on this PC read which parts are in it and how they're doing, and put the driver setup on your screen. They can't change anything.")
         .active(w.settings.borrow().bus)
         .build();
     let w1 = w.clone();
@@ -142,7 +143,7 @@ pub fn about(w: &Rc<Window>) {
         .application_icon(APP_ID)
         .developer_name(BYLINE)
         .version(VERSION)
-        .comments("Sets up the NVIDIA driver, or shows you how, with a way back if the screen stays black. No telemetry, no account. NVIDIA and GeForce are trademarks of NVIDIA Corporation, which has nothing to do with this app.")
+        .comments("Finds the parts of your PC that need a driver and helps you get it, with a way back if the screen stays black. No telemetry, no account. NVIDIA and GeForce are trademarks of NVIDIA Corporation, which has nothing to do with this app.")
         .website(HOME_PAGE)
         .issue_url(format!("{HOME_PAGE}/issues"))
         .copyright("\u{a9} 2026 Dennis Walter Godowsky")

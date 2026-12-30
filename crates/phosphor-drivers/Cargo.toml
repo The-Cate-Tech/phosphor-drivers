@@ -1,6 +1,6 @@
 [package]
 name = "phosphor-drivers"
-description = "Sets up the NVIDIA driver, or shows how, with a way back if the screen stays black"
+description = "Finds what needs a driver and sets it up, with a way back if the screen stays black"
 version.workspace = true
 edition.workspace = true
 authors.workspace = true
@@ -33,5 +33,6 @@ serde.workspace = true
 serde_json.workspace = true
 libc.workspace = true
 qrcodegen.workspace = true
+petra-checks.workspace = true
 gtk = { package = "gtk4", version = "0.11", features = ["v4_14"], optional = true }
 adw = { package = "libadwaita", version = "0.9", features = ["v1_5"], optional = true }

@@ -3,7 +3,7 @@
   "app": "Phosphor Drivers",
   "id": "io.github.the_cate_tech.PhosphorDrivers",
   "prefix": "drivers",
-  "about": "Shows the graphics cards and devices in this PC and how their drivers are doing, and suggests setting up the NVIDIA driver",
+  "about": "Shows the graphics cards and devices in this PC and how their drivers are doing, says what each one needs, and suggests setting it up",
   "schema": ["/usr/bin/phosphor-drivers", "--tool-schema"],
   "call": ["/usr/bin/phosphor-drivers", "call"],
   "asks_user": [],

@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
 Name=Phosphor Drivers: look after logging in
-Comment=Says something only when a graphics card has no driver or its driver stopped working
+Comment=Says something only when a part has no driver or the graphics driver stopped working
 Exec=/usr/libexec/phosphor-drivers-window --notice
 Icon=io.github.the_cate_tech.PhosphorDrivers
 NoDisplay=true

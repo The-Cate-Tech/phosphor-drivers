@@ -190,14 +190,14 @@ pub fn judge(f: &Facts) -> Verdict {
         let ahead = if fresh { next(f) } else { f.kernel.as_str() };
         if let (Some(true), Some((file, k))) = (f.secure_boot, &f.key) {
             if *k == Key::Waiting {
-                return v(State::BlueScreen, Level::Act, "Restart, then say yes on the blue screen", "The driver is installed. At the next start a blue screen asks whether to trust its key. With the arrow keys, go to Enroll MOK, Continue, Yes, type the password you made up, then Reboot.".into(), remove(vec![Restart]));
+                return v(State::BlueScreen, Level::Act, "Restart, then say yes on the blue screen", "The driver is installed. At the next start a blue screen asks whether to trust its key. With the arrow keys, go to Enroll MOK, Continue, Yes, type the password for the blue screen, then Reboot. Lost the password? Hand the key over again and you get a new one.".into(), remove(vec![Restart, Trust]));
             }
             if *k == Key::NotYet && f.module_for(ahead) {
                 let mut x = v(
                     State::KeyMissing,
                     Level::Act,
                     "Secure Boot is blocking the NVIDIA driver",
-                    "The driver is installed, but this PC only runs drivers signed with a key it trusts, and it doesn't trust this one yet. Usually the blue screen after the restart was missed; it goes away by itself after ten seconds. You can do it again, and Secure Boot stays on.".into(),
+                    "The driver is installed, but this PC only runs drivers signed with a key it trusts, and it doesn't trust this one yet. Usually the blue screen after the restart was missed or answered with no. You can do it again, and Secure Boot stays on.".into(),
                     remove(vec![Trust]),
                 );
                 x.hand.push(("Hand the key over. It asks you to make up a password:".into(), format!("sudo mokutil --import {file}")));

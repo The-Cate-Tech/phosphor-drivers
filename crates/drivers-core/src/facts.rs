@@ -4,7 +4,7 @@
 
 use crate::cards::{self, Needs};
 use crate::run::{run, Out};
-use crate::state::{self, Boot, LastGood, Setup};
+use crate::state::{self, LastGood, Setup};
 use serde::{Deserialize, Serialize};
 use std::cmp::Ordering;
 use std::collections::BTreeMap;
@@ -53,26 +53,6 @@ impl Card {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Works {
-    Yes,
-    NoDriver,
-    /// A driver took it, but it never came up.
-    Stuck,
-}
-
-/// Wi-Fi, network, Bluetooth, sound.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct Device {
-    pub at: String,
-    pub kind: String,
-    pub name: String,
-    pub driver: Option<String>,
-    pub works: Works,
-    pub firmware: Vec<String>,
-}
-
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum Route {
     /// The one this app uses.
@@ -110,9 +90,11 @@ pub struct Facts {
     pub boot_time: u64,
     pub boot_id: String,
     pub cards: Vec<Card>,
-    pub devices: Vec<Device>,
     /// Name to (version, when it was installed).
     pub packages: BTreeMap<String, (String, u64)>,
+    /// Other drivers from ELRepo, and when they were installed.
+    #[serde(default)]
+    pub kmods: BTreeMap<String, u64>,
     pub route: Option<Route>,
     /// The version of the NVIDIA module that is running.
     pub running: Option<String>,
@@ -121,6 +103,9 @@ pub struct Facts {
     pub secure_boot: Option<bool>,
     /// The key the installed driver is signed with, and whether the PC trusts it.
     pub key: Option<(String, Key)>,
+    /// Whether the PC trusts ELRepo's key, whoever made the NVIDIA driver.
+    #[serde(default)]
+    pub elrepo_key: Option<Key>,
     pub free_boot: u64,
     pub free_root: u64,
     pub setup: Option<Setup>,
@@ -236,61 +221,6 @@ pub fn cards(sys: &Path, ids: &str) -> Vec<Card> {
     out
 }
 
-/// Wi-Fi, network, Bluetooth and sound.
-pub fn devices(sys: &Path, pci_ids: &str, usb_ids: &str, firmware: &[(String, String)]) -> Vec<Device> {
-    let mut out = vec![];
-    let wanting = |at: &str| firmware.iter().filter(|f| f.0 == at).map(|f| f.1.clone()).collect::<Vec<_>>();
-    let pci = sys.join("bus/pci/devices");
-    for at in list(&pci) {
-        let d = pci.join(&at);
-        let class = file(d.join("class"));
-        let (kind, child) = match class.get(..6) {
-            Some("0x0280") => ("Wi-Fi", "net"),
-            Some("0x0200") => ("Network", "net"),
-            Some("0x0403") | Some("0x0401") => ("Sound", "sound"),
-            _ => continue,
-        };
-        let driver = last_part(d.join("driver"));
-        let up = d.join(child).is_dir() || nested(&d, child);
-        let works = match &driver {
-            None => Works::NoDriver,
-            Some(x) if x == "vfio-pci" || up => Works::Yes,
-            Some(_) => Works::Stuck,
-        };
-        let hex = |f: &str| file(d.join(f)).trim_start_matches("0x").to_ascii_lowercase();
-        let name = name_in(pci_ids, &hex("vendor"), &hex("device")).unwrap_or_else(|| format!("{}:{}", hex("vendor"), hex("device")));
-        out.push(Device { firmware: wanting(&at), at, kind: kind.into(), name, driver, works });
-    }
-    let usb = sys.join("bus/usb/devices");
-    let all = list(&usb);
-    for at in all.iter().filter(|a| !a.contains(':')) {
-        let d = usb.join(at);
-        let parts: Vec<_> = all.iter().filter(|a| a.starts_with(&format!("{at}:"))).map(|a| usb.join(a)).collect();
-        let is = |c: &str| parts.iter().find(|p| file(p.join("bInterfaceClass")) == c);
-        let (kind, part) = match (is("e0"), parts.iter().find(|p| p.join("net").is_dir())) {
-            // e0/01/01 is Bluetooth; e0 alone can be a phone's tethering.
-            (Some(p), _) if file(p.join("bInterfaceProtocol")) == "01" && file(p.join("bInterfaceSubClass")) == "01" => ("Bluetooth", p),
-            (_, Some(p)) => (if p.join("ieee80211").is_dir() { "Wi-Fi" } else { "Network" }, p),
-            _ => continue,
-        };
-        let driver = last_part(part.join("driver"));
-        let works = match &driver {
-            None => Works::NoDriver,
-            Some(_) if kind != "Bluetooth" || part.join("bluetooth").is_dir() => Works::Yes,
-            Some(_) => Works::Stuck,
-        };
-        let (v, p) = (file(d.join("idVendor")), file(d.join("idProduct")));
-        let name = Some(file(d.join("product"))).filter(|n| !n.is_empty()).or_else(|| name_in(usb_ids, &v, &p)).unwrap_or_else(|| format!("{v}:{p}"));
-        out.push(Device { at: at.clone(), kind: kind.into(), name: crate::text::tame(&name), driver, works, firmware: wanting(at) });
-    }
-    out
-}
-
-/// Some sound chips put their part one floor lower.
-fn nested(d: &Path, child: &str) -> bool {
-    list(d).iter().any(|x| d.join(x).is_dir() && !d.join(x).is_symlink() && d.join(x).join(child).is_dir())
-}
-
 pub fn route(packages: &BTreeMap<String, (String, u64)>, by_file: bool) -> Option<Route> {
     let has = |n: &str| packages.keys().any(|p| p.starts_with(n));
     if packages.iter().any(|(n, v)| (n.starts_with("kmod-nvidia") || n.starts_with("nvidia-x11-drv")) && v.0.contains("elrepo")) {
@@ -340,11 +270,10 @@ impl Facts {
         let get = |k: &str| os.lines().find_map(|l| l.strip_prefix(k)).unwrap_or("").trim_matches('"').to_string();
         let sys = Path::new("/sys");
         let read = |p: &str| std::fs::read(p).map(|b| String::from_utf8_lossy(&b).into_owned()).unwrap_or_default();
-        let (pci_ids, usb_ids) = (read("/usr/share/hwdata/pci.ids"), read("/usr/share/hwdata/usb.ids"));
+        let pci_ids = read("/usr/share/hwdata/pci.ids");
         let boot_id = file("/proc/sys/kernel/random/boot_id");
-        let seen: Boot = state::read("boot").filter(|b: &Boot| b.boot == boot_id).unwrap_or_default();
         let cards = cards(sys, &pci_ids);
-        let mut packages = BTreeMap::new();
+        let (mut packages, mut kmods) = (BTreeMap::new(), BTreeMap::new());
         if let Some(o) = say(&[
             "rpm",
             "-qa",
@@ -354,10 +283,13 @@ impl Facts {
             "elrepo-release",
             "epel-release",
             "cuda-drivers*",
+            "kmod-*",
         ]) {
             for l in o.out.lines() {
                 let p: Vec<&str> = l.split('\t').collect();
-                if p.len() == 3 && p[0] != "nvidia-gpu-firmware" {
+                if p.len() == 3 && p[0].starts_with("kmod-") && !p[0].contains("nvidia") {
+                    kmods.insert(p[0].to_string(), p[2].parse().unwrap_or(0));
+                } else if p.len() == 3 && p[0] != "nvidia-gpu-firmware" {
                     packages.insert(p[0].to_string(), (p[1].to_string(), p[2].parse().unwrap_or(0)));
                 }
             }
@@ -374,10 +306,21 @@ impl Facts {
             Some(Route::Elrepo) | None => vec![ELREPO_CERT],
             Some(Route::Other(_)) => LOCAL_CERTS.to_vec(),
         };
-        let key = certs.into_iter().filter(|c| Path::new(c).exists()).find_map(|c| {
-            let o = say(&["mokutil", "--test-key", c])?;
-            trust(&(o.out + &o.err)).map(|k| (c.to_string(), k))
-        });
+        // Only root is told that a key waits for the blue screen; everyone else hears "not
+        // enrolled". The helper leaves a note when it hands one over.
+        let handed: Option<String> = state::read("key-handed-over");
+        let ask = |c: &str| {
+            let o = Path::new(c).exists().then(|| say(&["mokutil", "--test-key", c]))??;
+            match trust(&(o.out + &o.err)) {
+                Some(Key::NotYet) if unsafe { libc::geteuid() } != 0 && handed.as_deref() == Some(boot_id.as_str()) => Some(Key::Waiting),
+                k => k,
+            }
+        };
+        let key = certs.into_iter().find_map(|c| ask(c).map(|k| (c.to_string(), k)));
+        let elrepo_key = match &key {
+            Some((c, k)) if c == ELREPO_CERT => Some(*k),
+            _ => ask(ELREPO_CERT),
+        };
         let running = Some(file("/sys/module/nvidia/version")).filter(|v| !v.is_empty());
         let smi = running.as_ref().and_then(|_| run(&["nvidia-smi", "--query-gpu=name", "--format=csv,noheader"], Duration::from_secs(30)).ok());
         Facts {
@@ -391,14 +334,15 @@ impl Facts {
             cmdline: file("/proc/cmdline"),
             boot_time: file("/proc/stat").lines().find_map(|l| l.strip_prefix("btime ")?.trim().parse().ok()).unwrap_or(0),
             boot_id,
-            devices: devices(sys, &pci_ids, &usb_ids, &seen.firmware),
             cards,
             packages,
+            kmods,
             route,
             running,
             smi: smi.map(|o| Smi { worked: o.ok(), said: if o.ok() { o.out.trim().into() } else { o.reason() } }),
             secure_boot,
             key,
+            elrepo_key,
             free_boot: free("/boot"),
             free_root: free("/usr"),
             setup: state::read("setup"),
@@ -481,18 +425,6 @@ mod tests {
         assert!(c[1].role(true).starts_with("no screen attached"));
         assert_eq!((c[2].name.as_str(), c[2].needs.clone(), c[2].screen), ("AMD/ATI Raphael", None, None));
         assert_eq!((c[3].name.as_str(), c[3].needs.clone()), ("NVIDIA GeForce RTX 9090", Some(Needs::Unknown)));
-    }
-
-    #[test]
-    fn other_devices() {
-        let p = Pc::new("devices");
-        p.pci("0000:05:00.0", "020000", "10ec", "8125", "r8169").pci("0000:06:00.0", "028000", "14c3", "7925", "mt7925e");
-        p.pci("0000:07:00.0", "028000", "14e4", "4360", "");
-        create_dir_all(p.0.join("bus/pci/devices/0000:05:00.0/net/enp5s0")).unwrap();
-        let d = devices(&p.0, IDS, "", &[("0000:06:00.0".into(), "mediatek/mt7925/x.bin".into())]);
-        assert_eq!((d[0].name.as_str(), d[0].works), ("Realtek RTL8125 2.5GbE Controller", Works::Yes));
-        assert_eq!((d[1].works, d[1].firmware.len()), (Works::Stuck, 1));
-        assert_eq!(d[2].works, Works::NoDriver);
     }
 
     #[test]

@@ -1,12 +1,12 @@
 [Desktop Entry]
 Type=Application
 Name=Phosphor Drivers
-GenericName=Graphics driver setup
-Comment=Set up the NVIDIA driver, or see how, with a way back
+GenericName=Driver setup
+Comment=Find what needs a driver and set it up, with a way back
 Exec=phosphor-drivers
 Icon=io.github.the_cate_tech.PhosphorDrivers
 Terminal=false
 Categories=System;
-Keywords=nvidia;driver;graphics;gpu;card;geforce;rtx;cuda;codec;secure boot;mok;nouveau;black screen;wifi;bluetooth;firmware;
+Keywords=nvidia;driver;graphics;gpu;card;geforce;rtx;cuda;codec;secure boot;mok;nouveau;black screen;wifi;bluetooth;firmware;controller;gamepad;webcam;fingerprint;network;sound;
 StartupNotify=true
 StartupWMClass=io.github.the_cate_tech.PhosphorDrivers

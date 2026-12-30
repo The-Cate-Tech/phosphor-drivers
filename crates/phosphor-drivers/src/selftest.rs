@@ -6,7 +6,7 @@ use crate::bus;
 use drivers_core::cards::{look_up, Needs};
 use drivers_core::facts::Facts;
 use drivers_core::judge::{judge, State};
-use drivers_core::{demo, plan};
+use drivers_core::{demo, parts, plan, tables};
 
 pub fn run() -> i32 {
     let mut bad = 0;
@@ -26,8 +26,12 @@ pub fn run() -> i32 {
     say("a plan for a PC without a driver", p.is_ok_and(|p| p.blocked.is_empty() && p.steps.len() == 6));
     let all = [(demo::missing(), State::Missing), (demo::installed(), State::BlueScreen), (demo::working(), State::Works)];
     say("the verdicts", all.iter().all(|(f, s)| judge(f).state == *s));
+    let l = parts::scan(&petra_checks::Real, &f, &judge(&f), false);
+    say("every part that can need a driver", !l.parts.is_empty() || !l.blind.is_empty());
+    println!("     {}", l.headline());
+    say("ELRepo's list", tables::elrepo("usb:v045Ep028Ed0114dcFFdscFFdpFFicFFisc5Dip01in00").is_some());
     say("the QR code", qrcodegen::QrCode::encode_text(&plan::phone(true), qrcodegen::QrCodeEcc::Low).is_ok());
-    say("no Phosphor Link tool can change anything", bus::tool_schema().as_array().is_some_and(|a| a.len() == 4));
+    say("no Phosphor Link tool can change anything", bus::tool_schema().as_array().is_some_and(|a| a.len() == 5));
     println!("{}", if bad == 0 { "Everything works." } else { "Something doesn't work here." });
     i32::from(bad > 0)
 }

@@ -9,7 +9,9 @@ use crate::text::{count, size};
 use serde::Serialize;
 
 /// Added to the kernel's command line by the Safe Graphics entry.
-pub const SAFE_ARGS: &str = "nomodeset modprobe.blacklist=nvidia,nvidia_drm,nvidia_modeset,nvidia_uvm,nouveau";
+/// `module_blacklist` is the kernel's own no: nothing can load these, not even by name.
+/// `modprobe.blacklist` would only stop the automatic way, and NVIDIA's tools ask by name.
+pub const SAFE_ARGS: &str = "nomodeset module_blacklist=nvidia,nvidia_drm,nvidia_modeset,nvidia_uvm,nouveau,nova_core";
 pub const SAFE_TITLE: &str = "Safe Graphics";
 pub const VIDEO: &str = "libva-nvidia-driver";
 /// Fingerprints of the keys that sign ELRepo's and EPEL's packages. Both files come in
@@ -68,11 +70,11 @@ pub struct Plan {
 
 /// The blue screen, for the phone and for paper. No password in it, ever.
 pub const BLUE_SCREEN: [&str; 6] = [
-    "A blue screen says \"Press any key to perform MOK management\". Press a key within 10 seconds.",
+    "A blue screen appears and waits for you. If it says \"Press any key\", press one.",
     "Go down to \"Enroll MOK\" with the arrow keys and press Enter.",
     "Go down to \"Continue\" and press Enter.",
     "Go down to \"Yes\" and press Enter.",
-    "Type the password you made up, press Enter. Nothing shows while you type.",
+    "Type the password for the blue screen, press Enter. Nothing shows while you type.",
     "Press Enter on \"Reboot\".",
 ];
 
@@ -108,6 +110,13 @@ pub fn branch(f: &Facts) -> Result<Branch, String> {
     }
 }
 
+/// The oldest kernel, if neither the one that runs, nor the newest, nor the last one seen
+/// working would be missed.
+fn old_kernel(f: &Facts) -> Option<&str> {
+    let k = &f.kernels.iter().skip(1).last()?.0;
+    (*k != f.kernel && f.last_good.as_ref().is_none_or(|g| g.kernel != *k)).then_some(k)
+}
+
 /// `Err`: this app has no way to do it on this system at all.
 pub fn plan(f: &Facts, video: bool) -> Result<Plan, String> {
     if f.image {
@@ -140,9 +149,13 @@ pub fn plan(f: &Facts, video: bool) -> Result<Plan, String> {
     }
     if f.free_boot < NEED_BOOT {
         blocked.push(format!(
-            "/boot needs about {} of room, and {} are free. Removing an old kernel helps: sudo dnf remove --oldinstallonly",
+            "/boot needs about {} of room, and {} are free. {}",
             size(NEED_BOOT),
-            size(f.free_boot)
+            size(f.free_boot),
+            match old_kernel(f) {
+                Some(o) => format!("Removing the oldest kernel helps: sudo dnf remove kernel-core-{o}"),
+                None => "There's no old kernel to spare, so ask someone who knows this PC before you delete anything there.".into(),
+            }
         ));
     }
     if !f.kernels.iter().any(|x| &x.0 == k) {
@@ -186,9 +199,12 @@ pub fn plan(f: &Facts, video: bool) -> Result<Plan, String> {
     if key {
         steps.push(Step {
             title: "Hand over the driver's key".into(),
-            why: "Secure Boot is on, so the PC only runs drivers signed with a key it trusts. This hands over ELRepo's. You make up a password now and type it once after the restart; it proves it's you at the keyboard.".into(),
-            commands: vec![format!("sudo mokutil --import {ELREPO_CERT}")],
-            by_you: vec!["Use only digits, 8 or more: the blue screen may have a different keyboard layout.".into()],
+            why: "Secure Boot is on, so the PC only runs drivers signed with a key it trusts. This hands over ELRepo's. A password goes with it, and you type it once after the restart; it proves it's you at the keyboard.".into(),
+            commands: vec![format!("sudo mokutil --import {ELREPO_CERT}"), "sudo mokutil --timeout -1".into()],
+            by_you: vec![
+                "Use only digits, 8 or more: the blue screen may have a different keyboard layout.".into(),
+                "The second command makes the blue screen wait for you. Without it, it's gone after ten seconds.".into(),
+            ],
         });
     }
     steps.push(Step {
@@ -277,6 +293,9 @@ mod tests {
         let mut f = demo::missing();
         f.free_boot = 9;
         assert_eq!(plan(&f, true).unwrap().blocked.len(), 1);
+        assert!(plan(&f, true).unwrap().blocked[0].contains("dnf remove kernel-core-6.12.0-264.14.1"), "never the running one");
+        f.kernels.truncate(1);
+        assert!(!plan(&f, true).unwrap().blocked[0].contains("dnf"));
         f.os_version = "9.6".into();
         assert!(plan(&f, true).is_err());
     }

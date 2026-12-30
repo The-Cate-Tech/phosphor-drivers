@@ -3,14 +3,14 @@
 use crate::theme::Themer;
 use crate::{dialogs, setup, with_window, work};
 use adw::prelude::*;
-use drivers_core::facts::{Facts, Works};
-use drivers_core::judge::{judge, Action, Level, State, Verdict};
+use drivers_core::judge::{Action, Level, State};
+use drivers_core::parts::{self, Area, Part, State as Answer};
 use drivers_core::text::{now, tame, when};
 use drivers_core::{demo, state};
 use gtk::{gio, glib};
 use phosphor_drivers::bus::{self, Bus, Request};
 use phosphor_drivers::settings::Settings;
-use phosphor_drivers::{connector, label, notice, runner, APP_ID, BYLINE, VERSION};
+use phosphor_drivers::{connector, label, notice, report, runner, Look, APP_ID, BYLINE, VERSION};
 use serde_json::json;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -22,7 +22,7 @@ pub struct Window {
     pub settings: RefCell<Settings>,
     pub themer: Themer,
     pub bus: RefCell<Option<Bus>>,
-    pub facts: RefCell<Option<Rc<Facts>>>,
+    pub look: RefCell<Option<Rc<Look>>>,
     /// Something is being changed right now. The window stays until it's done.
     pub busy: Cell<bool>,
     pub pages: adw::NavigationView,
@@ -32,7 +32,8 @@ pub struct Window {
     narrow: Cell<bool>,
     /// Opened by the desktop after logging in; ask once the PC is read.
     by_itself: Cell<bool>,
-    suggest: Cell<bool>,
+    /// Asked for by Phosphor: a part's name, or nothing for the NVIDIA driver.
+    suggest: RefCell<Option<String>>,
 }
 
 pub fn text(s: &str, class: &str) -> gtk::Label {
@@ -95,7 +96,7 @@ pub fn code(w: &Rc<Window>, c: &str) -> gtk::Box {
 }
 
 impl Window {
-    pub fn new(app: &adw::Application, by_itself: bool, suggest: bool) -> Rc<Window> {
+    pub fn new(app: &adw::Application, by_itself: bool, suggest: Option<String>) -> Rc<Window> {
         let (settings, trouble) = match if demo::on() { Ok(Settings::default()) } else { Settings::read() } {
             Ok(s) => (s, None),
             Err(e) => (Settings::default(), Some(e)),
@@ -120,7 +121,15 @@ impl Window {
             rows.iter().for_each(|(l, a)| m.append(Some(l), Some(a)));
             m
         };
-        menu.append_section(None, &part(&[("Look again", "win.reload"), ("What this app changed", "win.history")]));
+        menu.append_section(
+            None,
+            &part(&[
+                ("Look again", "win.reload"),
+                ("What this app changed", "win.history"),
+                ("Report for asking for help\u{2026}", "win.report"),
+                ("Use your phone's internet\u{2026}", "win.phone"),
+            ]),
+        );
         menu.append_section(
             None,
             &part(&[("Settings", "win.settings"), ("Keyboard shortcuts", "win.keys"), ("About Phosphor Drivers", "win.about")]),
@@ -160,14 +169,14 @@ impl Window {
             settings: RefCell::new(settings),
             themer,
             bus: RefCell::default(),
-            facts: RefCell::default(),
+            look: RefCell::default(),
             busy: Cell::new(false),
             pages,
             home,
             bar: RefCell::default(),
             narrow: Cell::new(false),
             by_itself: Cell::new(by_itself),
-            suggest: Cell::new(suggest),
+            suggest: RefCell::new(suggest),
         });
         w.wire();
         w.reload();
@@ -195,6 +204,8 @@ impl Window {
         };
         act("reload", &["<Ctrl>r", "F5"], |w| w.reload());
         act("history", &["<Ctrl>h"], dialogs::history);
+        act("report", &[], |w| w.report());
+        act("phone", &[], crate::parts::phone);
         act("settings", &["<Ctrl>comma"], dialogs::settings);
         act("keys", &["<Ctrl>question"], dialogs::keys);
         act("about", &["F1"], dialogs::about);
@@ -246,37 +257,73 @@ impl Window {
     /// Look at the PC again.
     pub fn reload(self: &Rc<Self>) {
         let w = self.clone();
-        work(demo::facts, move |f| {
-            let f = Rc::new(f);
-            *w.facts.borrow_mut() = Some(f.clone());
-            let v = judge(&f);
-            w.fill(&f, &v);
-            if w.suggest.take() {
-                w.offer();
-            } else if w.by_itself.take() {
-                w.ask(&f, &v);
-            }
-        });
+        work(
+            || Look::now(false),
+            move |l| {
+                let l = Rc::new(l);
+                w.show(&l);
+                let suggest = w.suggest.borrow_mut().take();
+                if let Some(id) = suggest {
+                    w.propose(&id);
+                } else if w.by_itself.take() {
+                    w.ask(&l);
+                }
+                // News about the built-in software can take a few seconds. It comes in behind.
+                let (w1, n) = (w.clone(), l.scan.parts.len());
+                work(
+                    || Look::now(true),
+                    move |l| {
+                        if l.scan.parts.len() != n && !w1.busy.get() {
+                            w1.show(&Rc::new(l));
+                        }
+                    },
+                );
+            },
+        );
     }
 
-    fn fill(self: &Rc<Self>, f: &Facts, v: &Verdict) {
+    fn show(self: &Rc<Self>, l: &Rc<Look>) {
+        *self.look.borrow_mut() = Some(l.clone());
+        self.fill(l);
+    }
+
+    pub fn propose(self: &Rc<Self>, id: &str) {
+        if id.is_empty() {
+            self.offer();
+        } else {
+            crate::parts::open(self, id);
+        }
+    }
+
+    fn fill(self: &Rc<Self>, look: &Look) {
+        let (f, v, scan) = (&look.facts, &look.verdict, &look.scan);
         let (c, b) = column();
         // The verdict, and what can be done.
         let s = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(10).css_classes(["sheet"]).build();
         let head = gtk::Box::new(gtk::Orientation::Horizontal, 12);
+        // The card first, if it needs something. Otherwise the PC as a whole.
+        let card = v.level != Level::Good;
         head.append(&dot(match v.level {
-            Level::Good => "good",
             Level::Note => "none",
-            Level::Act => "waiting",
+            Level::Good if scan.needs() == 0 => "good",
+            _ => "waiting",
         }));
-        let t = text(&v.title, "title-2");
+        let t = text(&if card { v.title.clone() } else { scan.headline() }, "title-2");
         t.set_hexpand(true);
         head.append(&t);
         s.append(&head);
-        s.append(&text(&v.text, ""));
+        s.append(&text(&if card || v.state != State::NoCard { v.text.clone() } else { whole(scan.parts.len()) }, ""));
+        let more = scan.parts.iter().filter(|p| p.state == Answer::Needs && !p.id.starts_with("graphics-10de-")).count();
+        if card && more > 0 {
+            s.append(&text(
+                if more == 1 { "One more part needs you. It's right below." } else { "More parts need you. They're right below." },
+                "dim-label",
+            ));
+        }
         let bar = gtk::Box::builder().spacing(8).orientation(self.way()).build();
         *self.bar.borrow_mut() = Some(bar.clone());
-        for (i, a) in v.actions.iter().enumerate() {
+        // While all is well, taking it out again is a matter for the card's own page.
+        for (i, a) in v.actions.iter().filter(|_| card).enumerate() {
             let (w1, a1) = (Rc::downgrade(self), a.clone());
             let class = if *a == Action::Remove {
                 "flat"
@@ -292,7 +339,7 @@ impl Window {
             });
             bar.append(&go);
         }
-        if !v.actions.is_empty() {
+        if bar.first_child().is_some() {
             s.append(&bar);
         }
         for (why, c) in &v.hand {
@@ -301,46 +348,90 @@ impl Window {
         }
         b.append(&s);
 
-        b.append(&text("GRAPHICS", "section"));
-        let l = dialogs::rows();
-        for c in &f.cards {
-            let role = c.role(f.cards.len() > 1);
-            let mut sub = match c.driver.as_deref() {
-                None => "No driver".to_string(),
-                Some("nouveau") => "Basic driver (nouveau)".into(),
-                Some("nvidia") => format!("NVIDIA's driver {}", f.running.as_deref().unwrap_or("")).trim().to_string(),
-                Some(d) => format!("Driver: {d}"),
-            };
-            if !role.is_empty() {
-                sub.push_str(&format!("; {role}"));
-            }
-            let r = dialogs::row(&tame(&c.name), &sub);
-            let good = c.lent() || c.driver.as_deref().is_some_and(|d| d != "nouveau") || (c.driver.is_some() && matches!(v.state, State::TooOld));
-            r.add_prefix(&dot(if good { "good" } else { "waiting" }));
-            l.append(&r);
-        }
-        if f.cards.is_empty() {
-            l.append(&dialogs::row("No graphics card found", "That's normal in a virtual machine or on a server."));
-        }
-        b.append(&l);
-
-        if !f.devices.is_empty() {
-            b.append(&text("OTHER DEVICES", "section"));
+        if parts::cut_off(scan) {
             let l = dialogs::rows();
-            for d in &f.devices {
-                let mut sub = match d.works {
-                    Works::Yes => format!("{}. Works, with {}", d.kind, d.driver.as_deref().unwrap_or("its driver")),
-                    Works::NoDriver => format!("{}. Linux has no driver for it", d.kind),
-                    Works::Stuck => format!("{}. Its driver ({}) is there, but the device didn't start", d.kind, d.driver.as_deref().unwrap_or("?")),
-                };
-                if d.works != Works::Yes && !d.firmware.is_empty() {
-                    sub.push_str(&format!(". Missing file: {}", tame(&d.firmware[0])));
+            let r = dialogs::row("No internet on this PC?", "Your phone can lend it some, over its cable, until the right driver is in.");
+            let w1 = Rc::downgrade(self);
+            let go = button("Show me", "", move |_| {
+                if let Some(w) = w1.upgrade() {
+                    crate::parts::phone(&w);
                 }
-                let r = dialogs::row(&tame(&d.name), &sub);
-                r.add_prefix(&dot(if d.works == Works::Yes { "good" } else { "waiting" }));
+            });
+            go.set_valign(gtk::Align::Center);
+            r.add_suffix(&go);
+            l.append(&r);
+            b.append(&l);
+        }
+
+        let list = |title: &str, want: &dyn Fn(&Part) -> bool| {
+            let v: Vec<&Part> = scan.parts.iter().filter(|p| want(p)).collect();
+            if !v.is_empty() {
+                b.append(&text(title, "section"));
+                let l = dialogs::rows();
+                v.iter().for_each(|p| l.append(&crate::parts::line(self, p)));
+                b.append(&l);
+            }
+        };
+        let mine = |p: &Part| p.id.starts_with("graphics-10de-");
+        list("NEEDS YOU", &|p| !mine(p) && p.state == Answer::Needs);
+
+        if !f.cards.is_empty() {
+            b.append(&text("GRAPHICS", "section"));
+            let l = dialogs::rows();
+            let mut nvidia = scan.parts.iter().filter(|p| mine(p)).collect::<Vec<_>>();
+            for c in &f.cards {
+                let role = c.role(f.cards.len() > 1);
+                let mut sub = match c.driver.as_deref() {
+                    None => "No driver".to_string(),
+                    Some("nouveau") => "Basic driver (nouveau)".into(),
+                    Some("nvidia") => format!("NVIDIA's driver {}", f.running.as_deref().unwrap_or("")).trim().to_string(),
+                    Some(d) => format!("Driver: {d}"),
+                };
+                if !role.is_empty() {
+                    sub.push_str(&format!("; {role}"));
+                }
+                let r = dialogs::row(&tame(&c.name), &sub);
+                let good =
+                    c.lent() || c.driver.as_deref().is_some_and(|d| d != "nouveau") || (c.driver.is_some() && matches!(v.state, State::TooOld));
+                r.add_prefix(&dot(if good { "good" } else { "waiting" }));
+                // The same card in the list of parts. Its page has the rest.
+                let name = format!("graphics-{}-{}", c.vendor, c.id);
+                let at = nvidia.iter().position(|p| p.id.starts_with(&name));
+                let id =
+                    at.map(|i| nvidia.remove(i).id.clone()).or_else(|| scan.parts.iter().find(|p| p.id.starts_with(&name)).map(|p| p.id.clone()));
+                if let Some(id) = id {
+                    r.add_suffix(&gtk::Image::from_icon_name("go-next-symbolic"));
+                    r.set_activatable(true);
+                    let w1 = Rc::downgrade(self);
+                    r.connect_activated(move |_| {
+                        if let Some(w) = w1.upgrade() {
+                            crate::parts::open(&w, &id);
+                        }
+                    });
+                }
                 l.append(&r);
             }
             b.append(&l);
+        }
+        list("CAN BE BETTER", &|p| !mine(p) && p.state == Answer::Better);
+        list("GOOD TO KNOW", &|p| !mine(p) && matches!(p.state, Answer::Wont | Answer::Unsure));
+
+        let fine: Vec<&Part> = scan.parts.iter().filter(|p| p.state == Answer::Working && p.area != Area::Graphics).collect();
+        if !fine.is_empty() {
+            b.append(&text("EVERYTHING ELSE", "section"));
+            let l = dialogs::rows();
+            let all = adw::ExpanderRow::builder()
+                .title(if fine.len() == 1 { "1 part works".to_string() } else { format!("{} parts work", fine.len()) })
+                .subtitle(glib::markup_escape_text(&kinds(&fine)))
+                .build();
+            all.add_prefix(&dot("good"));
+            fine.iter().for_each(|p| all.add_row(&crate::parts::line(self, p)));
+            l.append(&all);
+            b.append(&l);
+        }
+        if !scan.blind.is_empty() {
+            b.append(&text("COULDN'T LOOK AT", "section"));
+            scan.blind.iter().for_each(|x| b.append(&text(x, "dim-label")));
         }
 
         if f.nvidia().next().is_some() {
@@ -446,15 +537,25 @@ impl Window {
     }
 
     /// What the desktop's start opened this window for.
-    fn ask(self: &Rc<Self>, f: &Facts, v: &Verdict) {
-        let name = notice::name(f, v);
-        let quiet = move |w: &Window, again: bool| {
-            notice::seen(&mut w.settings.borrow_mut(), &name, again, now());
+    fn ask(self: &Rc<Self>, l: &Look) {
+        let (f, v) = (&l.facts, &l.verdict);
+        let quiet = |w: &Window, name: &str, again: bool| {
+            notice::seen(&mut w.settings.borrow_mut(), name, again, now());
             w.keep();
         };
+        if !notice::due(f, v, &self.settings.borrow(), now()) {
+            // Then it's another part.
+            let id = notice::part(&l.scan, &self.settings.borrow()).map(|p| p.id.clone());
+            if let Some(id) = id {
+                quiet(self, &notice::part_name(&id), false);
+                crate::parts::open(self, &id);
+            }
+            return;
+        }
+        let name = notice::name(f, v);
         if v.state != State::Missing {
             // The verdict is on the page already; once is enough.
-            return quiet(self, false);
+            return quiet(self, &name, false);
         }
         let d = adw::AlertDialog::new(
             Some(&v.title),
@@ -468,7 +569,7 @@ impl Window {
         d.set_extra_child(Some(&never));
         let w = self.clone();
         d.connect_response(None, move |_, r| {
-            quiet(&w, !never.is_active());
+            quiet(&w, &name, !never.is_active());
             match r {
                 "go" => w.offer(),
                 "how" => setup::how(&w),
@@ -479,6 +580,20 @@ impl Window {
             }
         });
         d.present(Some(&self.win));
+    }
+
+    /// The report, to read before it goes anywhere. Copying is up to you.
+    fn report(self: &Rc<Self>) {
+        let w = self.clone();
+        work(
+            || report::write(&petra_checks::Real, &Look::now(true), &journal()),
+            move |t| {
+                let (d, b) = dialogs::sheet("A report for asking for help", 640);
+                b.append(&text("Names, addresses and serial numbers are taken out, as far as this app can tell. Read it before you share it. Nothing is sent from here.", "dim-label"));
+                b.append(&code(&w, t.trim_end()));
+                d.present(Some(&w.win));
+            },
+        );
     }
 
     // ---- Phosphor Link ---------------------------------------------------------------
@@ -495,25 +610,47 @@ impl Window {
         let w = self.clone();
         if r.tool != "propose_install" {
             return work(
-                move || connector::read(&r.tool).unwrap_or_else(|| bus::err(format!("no such tool: {}", r.tool))),
+                move || connector::read(&r.tool, &r.args).unwrap_or_else(|| bus::err(format!("no such tool: {}", r.tool))),
                 move |v| {
                     let _ = r.reply.send(v);
                 },
             );
         }
-        work(connector::proposable, move |x| {
-            let _ = r.reply.send(match x {
-                Err(e) => bus::err(e),
-                Ok(()) if w.busy.get() => bus::err("A change is being made right now"),
-                Ok(()) => {
-                    w.win.present();
-                    w.offer();
-                    w.say("Phosphor suggests setting up the driver. Read the steps, then decide.");
-                    bus::ok(json!({ "shown": true, "installed": false }))
-                }
-            });
-        });
+        let id = r.args["id"].as_str().unwrap_or("").to_string();
+        work(
+            move || connector::proposable(&id),
+            move |x| {
+                let _ = r.reply.send(match x {
+                    Err(e) => bus::err(e),
+                    Ok(_) if w.busy.get() => bus::err("A change is being made right now"),
+                    Ok(id) => {
+                        w.win.present();
+                        w.propose(&id);
+                        w.say("Phosphor suggests this. Read it, then decide.");
+                        bus::ok(json!({ "shown": true, "installed": false }))
+                    }
+                });
+            },
+        );
     }
+}
+
+/// `Wi-Fi, Bluetooth, sound`
+fn kinds(v: &[&Part]) -> String {
+    let mut k: Vec<&str> = vec![];
+    for p in v {
+        let n = p.title.trim_start_matches("Your ");
+        if !k.contains(&n) {
+            k.push(n);
+        }
+    }
+    let t = k.join(", ");
+    let mut c = t.chars();
+    c.next().map_or(String::new(), |f| f.to_uppercase().collect::<String>() + c.as_str())
+}
+
+fn whole(n: usize) -> String {
+    format!("Drivers looked at {n} parts of this PC. There's no NVIDIA card in it; AMD and Intel graphics have their driver in Linux itself.")
 }
 
 /// What this app did, for the menu.

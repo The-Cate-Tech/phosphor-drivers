@@ -1,6 +1,6 @@
-.TH PHOSPHOR-DRIVERS 1 "2026-12-29" "Phosphor Drivers 0.1.0"
+.TH PHOSPHOR-DRIVERS 1 "2026-12-30" "Phosphor Drivers 0.2.0"
 .SH NAME
-phosphor-drivers \- set up the NVIDIA driver, or see how, with a way back
+phosphor-drivers \- find what needs a driver and set it up, with a way back
 .SH SYNOPSIS
 .B phosphor-drivers
 [\fICOMMAND\fR]
@@ -12,7 +12,18 @@ Without a command, opens the window. Every change shows what it will do and asks
 How the graphics driver is doing, and what can be done.
 .TP
 .B list
-The cards and devices in this PC, with their drivers.
+Every part of this PC that can need a driver, each with one of five answers: needs you, can be better, won't work here, not sure, working.
+.TP
+.BI explain " PART"
+What's going on with one part, and what to do about it. PART is its id from
+.BR list ,
+or a piece of its name.
+.TP
+.B phone
+How to use your phone's internet over its cable, when the missing driver is the way to the internet.
+.TP
+.B report
+A report for asking for help. Names, addresses and serial numbers are taken out.
 .TP
 .B how \fR[\fB\-\-no\-video\fR]
 The steps of the setup as commands to type yourself.
@@ -23,6 +34,9 @@ What this app changed.
 .TP
 .B setup \fR[\fB\-\-no\-video\fR]
 Set up the driver. Shows every step, then asks. With \-\-no\-video, without the package that lets browsers and players use the card to play video.
+.TP
+.BI install " PART"
+Install what one part needs: missing firmware from Rocky, or its driver from ELRepo.
 .TP
 .B trust
 Secure Boot: hand the driver's key over again, when the blue screen was missed.
@@ -45,7 +59,7 @@ What such a program runs.
 .SH OPTIONS
 .TP
 .B \-\-json
-For status and list.
+For status, list and explain.
 .TP
 .B \-\-selftest
 Does this copy work here? Changes nothing.

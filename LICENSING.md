@@ -8,11 +8,13 @@ GPL-3.0-or-later. Copyright (C) 2026 Dennis Walter Godowsky. The names "Phosphor
 
 This app contains and passes on nothing of NVIDIA's driver. dnf fetches it from ELRepo, on the user's word, after the app has said that it has NVIDIA's own licence and where to read it.
 
-## What's used (checked 2026-12-29)
+## What's used (checked 2026-12-30)
 
 | What | Licence | How |
 |---|---|---|
 | NVIDIA's `supported-gpus.json` | Zlib-style, below | The card list `crates/drivers-core/src/cards.tsv` is made from it: changed, shortened, and not NVIDIA's own file |
+| ELRepo's packages | None of their code | `elrepo-el10.tsv` lists which hardware numbers each of their drivers says it supports: facts, read from the packages |
+| `petra-checks` from Phosphor Doctor | GPL-3.0-or-later | Same author, compiled in |
 | Rust crates | MIT, Apache-2.0, Unlicense, Unicode-3.0, BSD-3-Clause | Compiled in; listed in [THIRD-PARTY.md](THIRD-PARTY.md) |
 | GTK 4, libadwaita | LGPL-2.1-or-later | From the system, linked dynamically by the window only |
 | hwdata (`pci.ids`, `usb.ids`) | GPL-2.0-or-later | From the system, read while running |

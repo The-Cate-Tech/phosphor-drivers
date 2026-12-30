@@ -124,9 +124,10 @@ pub fn err(e: impl Into<String>) -> Value {
 pub fn tool_schema() -> Value {
     let f = |name: &str, about: &str, props: Value, need: Value| json!({ "type": "function", "function": { "name": name, "description": about, "parameters": { "type": "object", "properties": props, "required": need } } });
     json!([
-        f("inventory", "The graphics cards in this PC, which one drives the screen and which is free for AI or video, and the network, Wi-Fi, Bluetooth and sound devices with their drivers.", json!({}), json!([])),
+        f("inventory", "The graphics cards in this PC, which one drives the screen and which is free for AI or video, and every other part that can need a driver (Wi-Fi, network, Bluetooth, sound, camera, controllers, fingerprint readers, firmware), each with an id and one of five states: needs, better, wont, unsure, working.", json!({}), json!([])),
+        f("explain", "What's going on with one part, in plain words, and what the user can do about it.", json!({ "id": { "type": "string", "description": "The part's id from inventory" } }), json!(["id"])),
         f("status", "How the NVIDIA driver is doing: working, missing, waiting for a restart, blocked by Secure Boot and so on, in plain words, with what can be done about it.", json!({}), json!([])),
-        f("propose_install", "Open the NVIDIA driver setup on the user's screen, if this PC needs it. The user reads every step and decides. This never installs anything. The right driver comes from a table, not from you.", json!({}), json!([])),
+        f("propose_install", "Open the NVIDIA driver setup on the user's screen, or with an id the page of one other part, if there's something to install for it. The user reads every step and decides. This never installs anything. The right driver comes from a table, not from you.", json!({ "id": { "type": "string", "description": "The part's id from inventory; leave it out for the NVIDIA driver" } }), json!([])),
         f("safe_graphics_status", "Whether the start list has the Safe Graphics line, the way back from a black screen, and which kernel and driver last worked together.", json!({}), json!([])),
     ])
 }
@@ -139,7 +140,7 @@ mod tests {
     fn no_tool_changes_anything() {
         let s = tool_schema();
         let names: Vec<&str> = s.as_array().unwrap().iter().map(|t| t["function"]["name"].as_str().unwrap()).collect();
-        assert_eq!(names, ["inventory", "status", "propose_install", "safe_graphics_status"]);
+        assert_eq!(names, ["inventory", "explain", "status", "propose_install", "safe_graphics_status"]);
     }
 
     #[test]

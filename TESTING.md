@@ -6,6 +6,23 @@ All tests below were run by Claude (Anthropic) in containers and virtual machine
 
 `cargo fmt`, `cargo clippy -D warnings`, the unit tests, then the self-test with networking removed (`unshare -rn`), on Rocky 10. CI also makes sure the terminal program links no GTK.
 
+## Done for 0.2.0 (2026-12-30)
+
+**Rocky 10.3 virtual machine with UEFI and Secure Boot on.** An NVIDIA RTX 4070 Ti SUPER and an Xbox 360 controller were laid over the machine's lists of parts; the packages, the kernels and the blue screen were real. To save hours on this slow machine, `lsinitrd` (which only lists what's in a start file) was a stand-in during installs, and start files weren't compressed.
+
+| What | Result |
+|---|---|
+| A driver from ELRepo that doesn't fit the newest kernel | Taken out again, with its source. Only the trusted signing key stays |
+| The controller's driver, installed by the part's name | Works. The page said "Not sure" afterwards; fixed, now it says to restart |
+| The NVIDIA driver right after it, before a restart | The key gets the newest password. It would have failed before; fixed |
+| The password in logs or files | Not found |
+| The blue screen | Waited more than two minutes, then took the newest password. It skips "Press any key" now; the steps say so |
+| After it | The kernel accepts both drivers. NVIDIA's says there's no NVIDIA GPU |
+| Safe Graphics | Starts, no NVIDIA part running, the usual start stays the usual start |
+| Driver taken out from inside Safe Graphics | Gone, with everything it brought. The controller's driver and its source stay, and the newer kernel stays complete and starts |
+
+**Rocky 10.3 containers:** install with and without GTK, update from 0.1.0, self-test, every job with wrong words, Phosphor Link off and on, removal. **Window:** every made-up state, and 380 px wide.
+
 ## Done for 0.1.0 (2026-12-29)
 
 **Rocky 10.3 virtual machine with UEFI and Secure Boot on**, SELinux enforcing. Two NVIDIA cards (an RTX 4070 Ti SUPER and an RTX 3050) were laid over the machine's device list; everything else was real, down to the packages and the blue screen. ELRepo was reached by its https address, because the test network allows nothing else.
@@ -43,8 +60,11 @@ All tests below were run by Claude (Anthropic) in containers and virtual machine
 - [ ] The notice after logging in, on a real desktop
 - [ ] GNOME's own password window
 - [ ] A new kernel without a driver, on a real PC
-- [ ] AMD and Intel cards in the list, missing Wi-Fi firmware
+- [ ] Missing Wi-Fi firmware and the phone's internet, on a real PC (the rules are tested with made-up ones)
+- [ ] A real controller or Wi-Fi adapter on ELRepo's driver
+- [ ] Putting everything back after a failed NVIDIA setup, on a real PC (tested with the controller's driver, same steps)
+- [ ] The 0.2.0 drivers block in Safe Graphics with a real card
 
 ## Try the window without touching anything
 
-`PHOSPHOR_DRIVERS_DEMO=missing phosphor-drivers` shows a made-up PC. Also: `installed`, `working`, `broken`, `safe`, `older`.
+`PHOSPHOR_DRIVERS_DEMO=missing phosphor-drivers` shows a made-up PC. Also: `installed`, `working`, `broken`, `safe`, `older`, `offline`.

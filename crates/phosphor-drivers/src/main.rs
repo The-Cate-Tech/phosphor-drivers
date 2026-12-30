@@ -3,22 +3,28 @@
 //! The terminal program. Links no GTK, so it still works when the screen has no picture
 //! worth the name.
 
-use drivers_core::facts::{Facts, Works};
+use drivers_core::facts::Facts;
 use drivers_core::judge::{judge, Action};
+use drivers_core::parts::{self, State};
 use drivers_core::text::{tame, when, wrap};
 use drivers_core::{demo, plan, state};
 use phosphor_drivers::settings::Settings;
-use phosphor_drivers::{bus, command, connector, runner, selftest, BYLINE, VERSION};
+use phosphor_drivers::{bus, command, connector, report, runner, selftest, Look, BYLINE, VERSION};
 use std::io::{BufRead, IsTerminal, Write};
 use std::path::Path;
 use std::process::ExitCode;
 
 const HELP: &str = "\
-Sets up the NVIDIA driver, or shows you how, with a way back if the screen stays black.
+Finds the parts of your PC that need a driver and helps you get it, with a way back if the
+screen stays black.
 
   phosphor-drivers                      open the window
   phosphor-drivers status               how the graphics driver is doing
-  phosphor-drivers list                 the cards and devices in this PC
+  phosphor-drivers list                 every part that can need a driver, and how it is
+  phosphor-drivers explain PART         what's going on with one of them
+  phosphor-drivers install PART         install what that part needs (asks first)
+  phosphor-drivers phone                no internet? How to use your phone's
+  phosphor-drivers report               a report for asking for help, without names in it
 
   phosphor-drivers setup [--no-video]   set up the driver (shows every step, then asks)
   phosphor-drivers how [--no-video]     the same steps, to type yourself
@@ -31,7 +37,7 @@ Sets up the NVIDIA driver, or shows you how, with a way back if the screen stays
 
   phosphor-drivers link on|off          let Phosphor Local AI read and suggest
 
-  status and list take --json.
+  status, list and explain take --json.
   --selftest  --tool-schema  --version  --help";
 
 fn main() -> ExitCode {
@@ -58,6 +64,17 @@ fn main() -> ExitCode {
         }
         ["status"] => status(json),
         ["list"] => list(json),
+        ["explain", p] => explain(p, json),
+        ["install", p] => install(p),
+        ["phone"] => {
+            phone();
+            Ok(0)
+        }
+        ["report"] => {
+            let done = if demo::on() { vec![] } else { state::journal() };
+            print!("{}", report::write(&petra_checks::Real, &Look::now(true), &done));
+            Ok(0)
+        }
         ["how"] => how(video),
         ["setup"] => setup(video),
         ["trust"] => trust(),
@@ -198,45 +215,99 @@ fn status(json: bool) -> Done {
 }
 
 fn list(json: bool) -> Done {
-    let f = demo::facts();
+    let l = Look::now(true);
     if json {
-        println!("{:#}", serde_json::json!({ "cards": f.cards, "devices": f.devices }));
+        println!(
+            "{:#}",
+            serde_json::json!({ "summary": l.scan.headline(), "cards": l.facts.cards, "parts": l.scan.parts, "blind": l.scan.blind, "online": l.scan.online })
+        );
         return Ok(0);
     }
-    println!("Graphics");
-    if f.cards.is_empty() {
-        println!("  none found");
-    }
-    for c in &f.cards {
-        let role = c.role(f.cards.len() > 1);
-        println!(
-            "  {}\n      driver: {}{}",
-            tame(&c.name),
-            c.driver.as_deref().unwrap_or("none"),
-            if role.is_empty() { String::new() } else { format!("; {role}") }
-        );
-    }
-    println!("\nOther devices");
-    if f.devices.is_empty() {
-        println!("  none found");
-    }
-    for d in &f.devices {
-        println!("  {:<10} {}\n             {}", d.kind, tame(&d.name), words(d.works, d.driver.as_deref()));
-        for x in &d.firmware {
-            if d.works != Works::Yes {
-                println!("             missing file: {}", tame(x));
-            }
+    println!("{}.", l.scan.headline());
+    let mut last = None;
+    for p in &l.scan.parts {
+        if last != Some(p.state) {
+            println!("\n{}", p.state.words());
+            last = Some(p.state);
         }
+        println!("  {}\n      {}", tame(&p.model), p.id);
+    }
+    if l.scan.parts.iter().any(|p| p.state != State::Working) {
+        println!("\nMore about one of them: phosphor-drivers explain PART");
+    }
+    for b in &l.scan.blind {
+        print!("\n{}", wrap(b, columns(), ""));
+    }
+    if parts::cut_off(&l.scan) {
+        println!();
+        phone();
     }
     Ok(0)
 }
 
-fn words(w: Works, driver: Option<&str>) -> String {
-    match w {
-        Works::Yes => format!("works, with {}", driver.unwrap_or("its driver")),
-        Works::NoDriver => "Linux has no driver for it".into(),
-        Works::Stuck => format!("{} is there, but the device didn't start", driver.unwrap_or("the driver")),
+fn phone() {
+    say("No internet on this PC? Your phone can lend it some, over its cable:");
+    for (i, s) in parts::PHONE.iter().enumerate() {
+        print!("{}", wrap(&format!("{}. {s}", i + 1), columns(), "  "));
     }
+}
+
+fn explain(id: &str, json: bool) -> Done {
+    let l = Look::now(true);
+    let p = l.part(id)?;
+    if json {
+        println!("{:#}", serde_json::json!(p));
+        return Ok(0);
+    }
+    println!("{}: {}\n{}\n", p.title, p.state.words(), tame(&p.model));
+    say(&p.answer);
+    if p.install.is_some() {
+        println!("\n  Let the app do it:\n      phosphor-drivers install {}", p.id);
+    }
+    // For an NVIDIA card, `status` has the commands.
+    if p.fixes.iter().any(|f| f.id.starts_with("nvidia")) {
+        println!("\n  What you can do: phosphor-drivers status");
+    }
+    if let Some(a) = &p.app {
+        println!("\n  This app takes it from here: {a}");
+    }
+    if !p.steps.is_empty() {
+        println!("\n{}", if p.install.is_some() { "Or do it yourself:" } else { "What to do:" });
+        for x in &p.steps {
+            print!("\n{}", wrap(&x.why, columns(), "  "));
+            if !x.command.is_empty() {
+                println!("      {}", x.command);
+            }
+        }
+    }
+    println!("\nWhat Drivers saw:");
+    p.evidence.iter().for_each(|e| print!("{}", wrap(&tame(e), columns(), "  ")));
+    Ok(0)
+}
+
+fn install(id: &str) -> Done {
+    let l = Look::now(false);
+    let p = l.part(id)?;
+    if p.fixes.iter().any(|x| x.id == "nvidia-setup") {
+        return setup(true);
+    }
+    let Some(i) = &p.install else {
+        return Err(format!("There's nothing to install for that part.\n\n{}", wrap(&p.answer, columns(), "").trim_end()));
+    };
+    println!("{}\n", tame(&p.model));
+    say(&p.answer);
+    println!("\nThis installs {} from {}.", i.packages.join(" and "), if i.elrepo { "ELRepo" } else { "Rocky itself" });
+    ask("Do it?")?;
+    real()?;
+    let w = if i.key { word()? } else { String::new() };
+    let d = runner::part(&p.id, &w, tty(), &|l| println!("{}", l.trim_start_matches("## ")))?;
+    println!();
+    say(&d.output);
+    if d.worked && i.key {
+        blue_screen(&w);
+    }
+    println!("\nWhen you're ready: systemctl reboot");
+    Ok(i32::from(!d.worked))
 }
 
 /// The plan if there is something to do, or the reason why not.
@@ -289,10 +360,15 @@ fn how(video: bool) -> Done {
     Ok(0)
 }
 
+/// The password for the blue screen: a code from here, or one's own.
 fn word() -> Result<String, String> {
-    say("Secure Boot is on, so a blue screen asks for a password after the restart. Make one up now, 8 to 16 digits: the blue screen may not know your keyboard layout. You need it once, then never again.");
+    let code = runner::new_code();
+    say(&format!("Secure Boot is on, so a blue screen asks for a password after the restart, once. Take this one: {}\nOr type one of your own, best 8 to 16 digits: the blue screen may not know your keyboard layout.", runner::grouped(&code)));
     loop {
-        let a = hidden("Password for the blue screen: ")?;
+        let a = hidden("Press Enter to take it, or type your own: ")?;
+        if a.is_empty() && !code.is_empty() {
+            return Ok(code);
+        }
         let b = hidden("Once more: ")?;
         match runner::word_trouble(&a, &b) {
             Some(t) => println!("{t} Try again."),
@@ -306,11 +382,12 @@ fn word() -> Result<String, String> {
     }
 }
 
-fn blue_screen() {
+fn blue_screen(word: &str) {
     println!("\nWrite this down or take a picture. After the restart:\n");
     for (i, s) in plan::BLUE_SCREEN.iter().enumerate() {
         print!("{}", wrap(&format!("{}. {s}", i + 1), columns(), "  "));
     }
+    println!("\n  The password: {}", runner::grouped(word));
 }
 
 fn setup(video: bool) -> Done {
@@ -329,7 +406,7 @@ fn setup(video: bool) -> Done {
     println!();
     say(&d.output);
     if d.worked && p.key {
-        blue_screen();
+        blue_screen(&w);
     }
     if d.worked {
         println!("\nWhen you're ready: systemctl reboot");
@@ -339,7 +416,7 @@ fn setup(video: bool) -> Done {
 
 fn trust() -> Done {
     let f = demo::facts();
-    if !judge(&f).actions.contains(&Action::Trust) {
+    if !judge(&f).actions.contains(&Action::Trust) && !Look::now(false).scan.parts.iter().any(|p| p.fixes.iter().any(|x| x.id == "key-trust")) {
         return Err("There's no key to hand over: either Secure Boot is off, the PC trusts it already, or the driver isn't installed.".into());
     }
     if !tty() {
@@ -348,7 +425,7 @@ fn trust() -> Done {
     real()?;
     let w = word()?;
     done(runner::trust(&w, true))?;
-    blue_screen();
+    blue_screen(&w);
     println!("\nWhen you're ready: systemctl reboot");
     Ok(0)
 }

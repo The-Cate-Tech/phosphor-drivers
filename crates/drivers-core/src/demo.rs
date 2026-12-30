@@ -5,7 +5,11 @@
 
 use crate::cards::look_up;
 use crate::facts::*;
+use crate::judge::Verdict;
+use crate::parts::{self, Scan};
 use crate::state::{LastGood, Setup};
+use petra_checks::host::Fake;
+use petra_checks::Real;
 use std::collections::BTreeMap;
 
 const K: &str = "6.12.0-264.29.1.el10_3.x86_64";
@@ -42,8 +46,87 @@ pub fn facts() -> Facts {
             f.secure_boot = Some(false);
             f
         }
+        // No NVIDIA card, and a Wi-Fi card that misses its firmware: no way to the internet.
+        Ok("offline") => {
+            let mut f = missing();
+            f.cards.clear();
+            f
+        }
         _ => missing(),
     }
+}
+
+/// Every part of this PC, or of the made-up one. The real rules run on both.
+pub fn scan(f: &Facts, v: &Verdict, updates: bool) -> Scan {
+    if on() {
+        parts::scan(&pc(std::env::var("PHOSPHOR_DRIVERS_DEMO").is_ok_and(|d| d == "offline")), f, v, false)
+    } else {
+        parts::scan(&Real, f, v, updates)
+    }
+}
+
+/// What's in the made-up PC besides its NVIDIA cards.
+pub fn pc(offline: bool) -> Fake {
+    let mut h = Fake::new()
+        .cmd(
+            "journalctl --no-pager -q -o json --output-fields=MESSAGE -k -b",
+            0,
+            if offline {
+                "{\"MESSAGE\":\"iwlwifi 0000:06:00.0: Direct firmware load for iwlwifi-ty-a0-gf-a0-89.ucode failed with error -2\"}\n"
+            } else {
+                "{\"MESSAGE\":\"Linux version 6.12.0\"}\n"
+            },
+        )
+        .file("/proc/sys/kernel/osrelease", K)
+        .file("/proc/net/route", if offline { "Iface Destination\n" } else { "Iface Destination\nenp5s0 00000000\n" })
+        .file("/proc/asound/cards", " 0 [Generic ]: HDA-Intel\n")
+        .file(&format!("/lib/modules/{K}/modules.alias"), "alias pci:v00008086d00002725sv*sd*bc*sc*i* iwlwifi\n")
+        .file("/usr/share/hwdata/pci.ids", "1022  Advanced Micro Devices, Inc. [AMD]\n\t1487  Starship/Matisse HD Audio Controller\n\t1638  Cezanne [Radeon Vega Series]\n10ec  Realtek Semiconductor Co., Ltd.\n\t8125  RTL8125 2.5GbE Controller\n8086  Intel Corporation\n\t2725  Wi-Fi 6E(802.11ax) AX210/AX1675* 2x2 [Typhoon Peak]\n");
+    let mut inside = vec![
+        ("0000:06:00.0", "8086", "2725", "0280", if offline { "" } else { "iwlwifi" }),
+        ("0000:0d:00.4", "1022", "1487", "0403", "snd_hda_intel"),
+    ];
+    if offline {
+        inside.push(("0000:0c:00.0", "1022", "1638", "0300", "amdgpu"));
+    } else {
+        inside.push(("0000:05:00.0", "10ec", "8125", "0200", "r8169"));
+    }
+    for (at, v, d, class, driver) in inside {
+        let p = format!("/sys/bus/pci/devices/{at}");
+        let up = |s: &str| s.to_uppercase();
+        h = h
+            .file(&format!("{p}/vendor"), &format!("0x{v}"))
+            .file(&format!("{p}/device"), &format!("0x{d}"))
+            .file(&format!("{p}/class"), &format!("0x{class}00"))
+            .file(&format!("{p}/modalias"), &format!("pci:v0000{}d0000{}sv00001462sd00005110bc{}sc{}i00", up(v), up(d), &class[..2], &class[2..]));
+        if !driver.is_empty() {
+            h = h.symlink(&format!("{p}/driver"), &format!("../../../bus/pci/drivers/{driver}"));
+            if class.starts_with("02") {
+                h = h.file(&format!("{p}/net/x0/address"), "");
+            }
+        }
+    }
+    for (at, v, d, name, k, driver) in [
+        ("1-2", "045e", "0b12", "Xbox Wireless Controller", ("ff", "47", "d0"), ""),
+        ("1-6", "8087", "0032", "AX210 Bluetooth", ("e0", "01", "01"), "btusb"),
+        ("1-8", "04a9", "1865", "Canon TS3300 series", ("07", "01", "02"), "usblp"),
+    ] {
+        let p = format!("/sys/bus/usb/devices/{at}");
+        let q = format!("{p}:1.0");
+        let u = |s: &str| s.to_uppercase();
+        h = h
+            .file(&format!("{p}/idVendor"), v)
+            .file(&format!("{p}/idProduct"), d)
+            .file(&format!("{p}/product"), name)
+            .file(&format!("{q}/bInterfaceClass"), k.0)
+            .file(&format!("{q}/bInterfaceSubClass"), k.1)
+            .file(&format!("{q}/bInterfaceProtocol"), k.2)
+            .file(&format!("{q}/modalias"), &format!("usb:v{}p{}d0100dc00dsc00dp00ic{}isc{}ip{}in00", u(v), u(d), u(k.0), u(k.1), u(k.2)));
+        if !driver.is_empty() {
+            h = h.symlink(&format!("{q}/driver"), &format!("../../bus/usb/drivers/{driver}"));
+        }
+    }
+    h
 }
 
 fn card(at: &str, id: &str, driver: &str, screen: bool) -> Card {
@@ -61,14 +144,6 @@ fn card(at: &str, id: &str, driver: &str, screen: bool) -> Card {
 }
 
 pub fn missing() -> Facts {
-    let dev = |at: &str, kind: &str, name: &str, driver: &str| Device {
-        at: at.into(),
-        kind: kind.into(),
-        name: name.into(),
-        driver: Some(driver.into()),
-        works: Works::Yes,
-        firmware: vec![],
-    };
     Facts {
         os_id: "rocky".into(),
         os_version: "10.3".into(),
@@ -80,12 +155,6 @@ pub fn missing() -> Facts {
         boot_time: 1_798_500_000,
         boot_id: "demo".into(),
         cards: vec![card("0000:0a:00.0", "2705", "nouveau", true), card("0000:0b:00.0", "2582", "nouveau", false)],
-        devices: vec![
-            dev("0000:05:00.0", "Network", "Realtek RTL8125 2.5GbE Controller", "r8169"),
-            dev("0000:06:00.0", "Wi-Fi", "Intel Wi-Fi 6E AX210", "iwlwifi"),
-            dev("1-7", "Bluetooth", "Intel AX210 Bluetooth", "btusb"),
-            dev("0000:0d:00.4", "Sound", "AMD Starship/Matisse HD Audio Controller", "snd_hda_intel"),
-        ],
         secure_boot: Some(true),
         free_boot: 640_000_000,
         free_root: 410_000_000_000,

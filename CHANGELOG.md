@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.2.0 — 2026-12-30
+
+Two builds of Drivers were made side by side on December 29. This is the best of both in one. 0.1.0 never went into the store.
+
+New:
+
+- An answer for every part that can need a driver: Wi-Fi, network, Bluetooth, sound, cameras, controllers, fingerprint readers, printers, drive controllers, other graphics cards, and updates for the PC's built-in software. Each is working, can be better, needs you, won't work here, or not sure.
+- A page for each part: what's going on, a button where the app can help, the same by hand, and what the app saw.
+- Installs missing firmware from Rocky, and drivers from ELRepo for Wi-Fi adapters and controllers that Rocky's kernel leaves out.
+- No internet because Wi-Fi is what's missing: how to use your phone's.
+- A report for asking for help, with names, addresses and serial numbers taken out.
+- In the terminal: `explain`, `install`, `phone`, `report`.
+- Phosphor Link: `explain`, and stable ids for every part and every fix, for Phosphor Help.
+
+Safer:
+
+- If a setup fails or the driver doesn't fit the newest kernel, everything is put back by itself.
+- Nothing can load NVIDIA's driver in Safe Graphics any more, not even NVIDIA's own tools.
+- Checks that Safe Graphics isn't the usual start, and keeps it on the kernel that works.
+
+Easier:
+
+- The app makes up the password for the blue screen, and shows it again before the restart. You can still use your own.
+- The blue screen waits for you instead of leaving after ten seconds.
+- The window sees that a key is waiting for the blue screen. Before, only root could.
+
 ## 0.1.0 — 2026-12-29
 
 First release.

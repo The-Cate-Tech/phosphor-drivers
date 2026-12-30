@@ -29,6 +29,8 @@ ALLOWED=(
     "BlueOak-1.0.0 OR MIT OR Apache-2.0" "BSD-2-Clause OR Apache-2.0 OR MIT"
     # Reviewed 2026-12-27 for age; of a choice with GPL-2.0-only we take Apache-2.0:
     "Apache-2.0 OR GPL-2.0-only" "Unicode-3.0"
+    # Our own shared crate, petra-checks from the phosphor-doctor repo:
+    "GPL-3.0-or-later"
 )
 bad=0
 while IFS='|' read -r pkg lic; do
