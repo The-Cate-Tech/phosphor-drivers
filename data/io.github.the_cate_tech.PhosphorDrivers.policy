@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+  "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!--
+  Phosphor Drivers' helper: one action per job. pkexec picks the action by the program
+  and its first argument (exec.argv1). Every one needs an administrator's password, every time.
+-->
+<policyconfig>
+  <vendor>Cate-Tech</vendor>
+  <vendor_url>https://github.com/The-Cate-Tech/phosphor-drivers</vendor_url>
+  <icon_name>io.github.the_cate_tech.PhosphorDrivers</icon_name>
+  <action id="io.github.the_cate_tech.PhosphorDrivers.install-nvidia">
+    <description>Install NVIDIA's graphics driver</description>
+    <message>Phosphor Drivers needs your permission to install NVIDIA's graphics driver.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/phosphor-drivers-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">install-nvidia</annotate>
+  </action>
+  <action id="io.github.the_cate_tech.PhosphorDrivers.enroll-key">
+    <description>Tell Secure Boot to trust the driver</description>
+    <message>Phosphor Drivers needs your permission to hand the driver's key to Secure Boot.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/phosphor-drivers-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">enroll-key</annotate>
+  </action>
+  <action id="io.github.the_cate_tech.PhosphorDrivers.go-back">
+    <description>Take the NVIDIA driver out again</description>
+    <message>Phosphor Drivers needs your permission to take the NVIDIA driver out and go back to the basic one.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/phosphor-drivers-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">go-back</annotate>
+  </action>
+  <action id="io.github.the_cate_tech.PhosphorDrivers.remove-safe">
+    <description>Take Safe Graphics out of the start menu</description>
+    <message>Phosphor Drivers needs your permission to take Safe Graphics out of the start menu.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/phosphor-drivers-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">remove-safe</annotate>
+  </action>
+</policyconfig>

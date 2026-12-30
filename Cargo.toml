@@ -1,0 +1,25 @@
+[workspace]
+resolver = "2"
+members = ["crates/drivers-engine", "crates/phosphor-drivers", "crates/phosphor-drivers-helper"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+authors = ["Dennis Walter Godowsky"]
+license = "GPL-3.0-or-later"
+repository = "https://github.com/The-Cate-Tech/phosphor-drivers"
+rust-version = "1.92"
+
+[workspace.dependencies]
+drivers-engine = { path = "crates/drivers-engine", version = "0.1.0" }
+# The suite's shared way to look at a PC, and to take private things out of a report.
+petra-checks = { git = "https://github.com/The-Cate-Tech/phosphor-doctor", rev = "c5a61bb894548ed882c92e4e0b0ca116e71f2c6d" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+libc = "0.2"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = true

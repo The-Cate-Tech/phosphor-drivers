@@ -1,46 +1,40 @@
 # Phosphor Drivers: Architecture
 
-Planned design. Nothing here is built yet; update this file as code lands.
-
-## Stack
-
-Rust + GTK4/libadwaita, plus a polkit helper.
-
 ## Parts
 
-- **Window** (`phosphor-drivers`): GTK4/libadwaita in the Phosphor Modern look.
-- **CLI** (`phosphor-drivers <command>`): plain text on the same engine. `--selftest`, `--tool-schema`, `--version` always exist.
-- **Engine**: the deterministic core. Everything the app knows comes from here, never from a model.
-- **Helper** (`phosphor-drivers-helper`): the only part that runs as root, started by polkit for one narrow job at a time. Each job is journaled.
-- **Bus** (off by default): JSON lines over `$XDG_RUNTIME_DIR/phosphor-drivers.sock`. `phosphor-drivers --tool-schema` prints OpenAI-style function definitions so Phosphor or any local model runner can find the tools.
+| Part | What it does |
+|---|---|
+| `crates/drivers-engine` | Everything the app knows. Reads the PC and gives answers. No GTK, no network, changes nothing |
+| `crates/phosphor-drivers` | The terminal program, and the window (`src/gui`) |
+| `crates/phosphor-drivers-helper` | The only part that runs as root. Four jobs |
+| `petra-checks` | Shared crate from phosphor-doctor: the made-up PC, running tools with a time limit, redaction |
 
-## Where things will live
+In the engine:
+
+- `scan.rs`: PCI, USB and HID parts, the kernel's messages, rfkill, fwupd
+- `nvidia.rs`: which driver a card needs, what's in the way, how it went after the restart
+- `tables.rs`: the kernel's list of drivers, ELRepo's, firmware packages, names
+- `jobs.rs`: what can be changed, and the exact commands
+
+## How a part gets its answer
+
+1. Does a driver hold it, and did something come out of it (a network card, a sound card)?
+2. If not: does the running kernel have a driver for it (`modules.alias`)? Then look for missing firmware in the kernel's messages.
+3. If not: does ELRepo have one?
+4. If not: it won't work here. If the kernel's list couldn't be read, the answer is "not sure".
+
+## Where things live
 
 | What | Where |
 |---|---|
-| Settings | `~/.config/phosphor-drivers/` |
-| App data and the change journal | `~/.local/share/phosphor-drivers/journal.jsonl` |
-| Cache (safe to delete) | `~/.cache/phosphor-drivers/` |
-| Phosphor bus socket (off by default) | `$XDG_RUNTIME_DIR/phosphor-drivers.sock` (mode 0600) |
-| polkit actions | `io.github.the_cate_tech.PhosphorDrivers.<job>`, one per job, in `/usr/share/polkit-1/actions/io.github.the_cate_tech.PhosphorDrivers.policy` |
-| Last-known-good record | `/var/lib/phosphor-drivers/last-good.json` (written by the helper) |
-| Hardware tables (shipped) | `/usr/share/phosphor-drivers/tables/<distro>-<version>.toml` |
+| Settings | `~/.config/phosphor-drivers/settings.json` |
+| Waiting for a restart | `~/.local/share/phosphor-drivers/pending.json`, `~/.config/autostart/` |
+| What was changed | `/var/lib/phosphor-drivers/journal.jsonl`, written by the helper, readable by all |
+| Safe Graphics | `/boot/loader/entries/*-0-phosphor.conf` |
+| Kernel hook | `/usr/lib/kernel/install.d/95-phosphor-drivers.install` |
+| polkit actions | `io.github.the_cate_tech.PhosphorDrivers.<job>` |
+| Phosphor Link (off by default) | `$XDG_RUNTIME_DIR/phosphor-drivers.sock`, mode 0600 |
 
 ## Phosphor and local models
 
-- The model explains the device list ("your 3050 has no display attached, it's compute only") and answers "do I need this?" It never picks the driver. The table does.
-- Bus tools: `inventory`, `status`, `propose_install`, `safe_graphics_status`.
-- Fence: never change the bootloader or install packages without approval.
-
-Planned bus tools: `inventory`, `status`, `propose_install`, `safe_graphics_status`.
-
-**Fence:** never change the bootloader or install packages without approval.
-
-The model transport is a loopback llama-server or a running Phosphor, both off by default. Models are user-loaded GGUFs and never bundled.
-
-## Suite connections
-
-- petra-setup (first run; mixed-GPU module)
-- Doctor (GPU rules)
-- Phosphor Link (pre-boot MOK guide on the phone)
-- Phosphor (multi-GPU awareness)
+The connector is the one described in phosphor-doctor's docs/CONNECTOR.md. Tools: `scan`, `explain`, `propose_fix`, `safe_graphics_status`, `report`. A model can look and explain. It can ask for one of the fixes that Drivers itself offers at that moment. The question goes to the window, and nothing runs without a person's click and an administrator's password. Which driver fits comes from the tables, never from a model.

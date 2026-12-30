@@ -1,6 +1,4 @@
 # Phosphor Drivers: Open questions
 
-Answer these before code. Each answer moves into [DECISIONS.md](DECISIONS.md) as a new numbered entry, and is deleted here.
-
-1. Which NVIDIA install route does Petra standardise on for Rocky 10? This must be decided and written in DECISIONS before code.
-2. Should Drivers ship inside Petra Setup's first run?
+1. Should Petra Installer put Drivers on every new PC, and leave the NVIDIA step to it? (Suggested: yes, after 0.1 has been tried on real cards.)
+2. Phosphor Watch and Film link to Rocky's guide for NVIDIA. Point them to Drivers? (Suggested: yes, at the same moment.)

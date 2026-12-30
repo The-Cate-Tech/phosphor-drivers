@@ -1,0 +1,11 @@
+{
+  "format": 1,
+  "app": "Phosphor Drivers",
+  "id": "io.github.the_cate_tech.PhosphorDrivers",
+  "prefix": "drivers",
+  "about": "Finds the parts of this PC that need a driver, explains them, and installs one after the user agrees",
+  "schema": ["/usr/bin/phosphor-drivers", "--tool-schema"],
+  "call": ["/usr/bin/phosphor-drivers", "call"],
+  "asks_user": ["propose_fix"],
+  "switch_on": "phosphor-drivers link on"
+}

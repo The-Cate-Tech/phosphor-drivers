@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Phosphor Drivers
+GenericName=Driver Setup
+Comment=Find the parts of this PC that need a driver, and set them up
+Exec=phosphor-drivers
+Icon=io.github.the_cate_tech.PhosphorDrivers
+Terminal=false
+Categories=System;
+Keywords=driver;drivers;nvidia;graphics;gpu;wifi;wireless;bluetooth;firmware;hardware;secure boot;black screen;controller;
+StartupNotify=true
+StartupWMClass=io.github.the_cate_tech.PhosphorDrivers

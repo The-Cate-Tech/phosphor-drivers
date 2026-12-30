@@ -1,0 +1,59 @@
+.\" SPDX-License-Identifier: GPL-3.0-or-later
+.TH PHOSPHOR-DRIVERS 1 "December 2026" "Phosphor Drivers 0.1.0"
+.SH NAME
+phosphor-drivers \- find the parts of this PC that need a driver, and set them up
+.SH SYNOPSIS
+.B phosphor-drivers
+[\fIcommand\fR]
+.SH DESCRIPTION
+Looks at every part that can need a driver and gives a plain answer for each. Without a command
+it opens the window, or looks in the terminal if there is no desktop. Looking only reads. A
+change shows every step first, and runs only after you agree.
+.SH IF THE SCREEN STAYS BLACK
+Hold the power button until the PC is off and start it again. In the start menu (tap Esc if it
+doesn't show) choose \fBSafe Graphics\fR. Then run \fBphosphor-drivers go-back\fR, or use the window.
+.SH COMMANDS
+.TP
+\fBscan\fR [\fB\-\-all\fR | \fB\-\-json\fR]
+Look now. \fB\-\-all\fR lists the parts that work, too.
+.TP
+\fBexplain\fR \fIID\fR
+One part: the answer, what it rests on, and what to do.
+.TP
+\fBfix\fR \fIID\fR
+One of Drivers' own fixes: nvidia-install-current, nvidia-install-580, nvidia-enroll-key,
+nvidia-go-back or safe-graphics-remove. Refuses one that this PC doesn't need.
+.TP
+.B go-back
+Take the NVIDIA driver out that Drivers installed.
+.TP
+.B phone
+How to get online with a phone and a USB cable.
+.TP
+.B blue-screen
+The steps for the blue screen after the restart.
+.TP
+.B history
+What Drivers changed.
+.TP
+.B report
+For asking for help, without the names, addresses and serial numbers Drivers knows of.
+.TP
+\fBlink\fR \fBon\fR|\fBoff\fR
+Whether Phosphor Local AI may look, and ask for a fix. Off at first.
+.TP
+\fBcall\fR \fITOOL\fR [\fIJSON\fR]
+For programs: one question, one line of JSON back. \fB\-\-tool\-schema\fR lists the tools.
+.TP
+\fB\-\-selftest\fR, \fB\-\-tool\-schema\fR, \fB\-\-version\fR, \fB\-\-help\fR
+.SH EXIT STATUS
+0: nothing needs you. 1: something does, or a fix didn't work. 2: the command couldn't be carried out.
+.SH FILES
+.TP
+.I /var/lib/phosphor\-drivers/journal.jsonl
+What was changed, for going back.
+.TP
+.I /boot/loader/entries/*\-0\-phosphor.conf
+The Safe Graphics entry.
+.SH AUTHOR
+Dennis Godowsky, a.k.a. Cate-Tech. https://github.com/The-Cate-Tech/phosphor-drivers

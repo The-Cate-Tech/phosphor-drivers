@@ -1,0 +1,11 @@
+#!/usr/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Dennis Walter Godowsky
+#
+# A kernel was added or removed. If "Safe Graphics" pointed at one that's gone, point it at
+# one that's still here. Does nothing when there's no such entry, and never holds up an update.
+[ -x /usr/libexec/phosphor-drivers-helper ] || exit 0
+case "$1" in
+    add | remove) /usr/libexec/phosphor-drivers-helper kernel-changed >/dev/null 2>&1 ;;
+esac
+exit 0

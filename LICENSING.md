@@ -1,23 +1,11 @@
 # Phosphor Drivers: Licensing
 
-## This project
-
 GPL-3.0-or-later. Copyright (C) 2026 Dennis Walter Godowsky. The names "Phosphor" and "Phosphor Drivers" and the icon are trademarks; see [TRADEMARKS.md](TRADEMARKS.md).
 
-## Rules every Phosphor app follows
-
-- Third-party tools are called as separate programs where possible, never linked unless their licence is compatible and recorded here.
-- GPL-2.0-only tools are only ever called as separate programs.
-- Nothing proprietary is bundled or redistributed. Where a proprietary component is needed, the app points to the vendor or distro source and shows its licence before install.
-- Model weights are never bundled; users load their own.
-
-## Dependencies and notes (from planning; verify each before use)
-
-- Never bundle or redistribute NVIDIA binaries. Only point to the vendor's or the distro's own repos, and state their licence in the UI before install.
-- The PCI ID tables: write your own mapping. If the pci.ids database is used, record its licence.
-
-## To verify before code
-
-- [ ] Every item above checked against its current upstream licence file, with the date checked.
-- [ ] Every Rust crate or Python package added gets a row here: name, licence, how it's used.
-- [ ] Bundled fonts: Inter (OFL) and any others, with their licence files.
+- **NVIDIA's driver** isn't part of this project, isn't bundled and isn't passed on. dnf downloads it from NVIDIA after the user agrees. Drivers says before the install that NVIDIA's own license applies.
+- **NVIDIA chip numbers:** three ranges, written by hand and checked against NVIDIA's published list. The list isn't included.
+- **pci.ids and usb.ids:** read from the PC's `hwdata` package while running. Not included.
+- **ELRepo table:** hardware numbers read out of ELRepo's GPL-2.0 packages by a script. Facts, no code.
+- **libfprint's list of readers:** read from the PC while running. Not included.
+- **Tools** (dnf, rpm, dkms, mokutil, fwupdmgr, journalctl): called as separate programs.
+- **Rust crates and the letters in the icon:** [THIRD-PARTY.md](THIRD-PARTY.md).

@@ -1,5 +1,7 @@
 > Kept as written when the repo was created. Later changes go in DECISIONS.md, not here.
 
+> The first plan, kept as written. Where it differs, [DECISIONS.md](../DECISIONS.md) is right (D13, D17).
+
 # Phosphor Drivers — Handoff
 
 Drivers as a wizard: NVIDIA, Secure Boot keys and Wi-Fi/Bluetooth firmware, with a way back if the screen goes black.
