@@ -1,5 +1,5 @@
 # Phosphor Drivers: Icon
 
-a black graphics card, side view, with white fin lines and fan rings, "Drivers" in green on the shroud.
+A black graphics card from the side: the bracket on the left, white fin lines on top, two fans with rings, and "Drivers" in green on the shroud.
 
-Rules (suite design guide): one real object drawn black and modern with white accent lines, the word in phosphor green, Inter Bold, centred. Readable at 48 px; at 16 and 24 px the word may be dropped. Built by `tools/make-icon.py` into SVG plus every PNG size, installed into hicolor and baked into the AppImage.
+Rules (suite design guide): one real object drawn black and modern with white accent lines, the word in phosphor green, Inter ExtraBold. At 16 to 32 px the word is dropped and the fans turn green. Built by `scripts/make-icon.py` into SVG and every PNG size.

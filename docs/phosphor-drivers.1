@@ -1,0 +1,69 @@
+.TH PHOSPHOR-DRIVERS 1 "2026-12-29" "Phosphor Drivers 0.1.0"
+.SH NAME
+phosphor-drivers \- set up the NVIDIA driver, or see how, with a way back
+.SH SYNOPSIS
+.B phosphor-drivers
+[\fICOMMAND\fR]
+.SH DESCRIPTION
+Without a command, opens the window. Every change shows what it will do and asks first.
+.SH LOOKING
+.TP
+.B status
+How the graphics driver is doing, and what can be done.
+.TP
+.B list
+The cards and devices in this PC, with their drivers.
+.TP
+.B how \fR[\fB\-\-no\-video\fR]
+The steps of the setup as commands to type yourself.
+.TP
+.B history
+What this app changed.
+.SH CHANGING
+.TP
+.B setup \fR[\fB\-\-no\-video\fR]
+Set up the driver. Shows every step, then asks. With \-\-no\-video, without the package that lets browsers and players use the card to play video.
+.TP
+.B trust
+Secure Boot: hand the driver's key over again, when the blue screen was missed.
+.TP
+.B remove
+Take the driver out again.
+.TP
+.B safe on\fR|\fBoff
+Add or remove Safe Graphics, the line in the start list that starts without NVIDIA's driver.
+.TP
+.BI use-kernel " KERNEL"
+Start this kernel from now on, until an update brings a newer one.
+.SH LOCAL AI
+.TP
+.B link on\fR|\fBoff
+Let Phosphor Local AI read what's in the PC and suggest the setup.
+.TP
+.BI call " TOOL \fR[\fIJSON\fR]"
+What such a program runs.
+.SH OPTIONS
+.TP
+.B \-\-json
+For status and list.
+.TP
+.B \-\-selftest
+Does this copy work here? Changes nothing.
+.TP
+.B \-\-tool\-schema
+What Phosphor Link offers to local AI models.
+.SH WHEN THE SCREEN STAYS BLACK
+Hold the power button to switch off, and switch on. Tap Esc until a list shows. Choose "Safe Graphics". Then run
+.B phosphor-drivers remove
+or open the window.
+.SH FILES
+.TP
+.I /var/lib/phosphor-drivers
+What was set up, what last worked, and what was changed.
+.TP
+.I ~/.config/phosphor-drivers/settings.json
+Settings.
+.SH EXIT STATUS
+0 done, 1 not done.
+.SH AUTHOR
+Dennis Godowsky (Cate-Tech). https://github.com/The-Cate-Tech/phosphor-drivers

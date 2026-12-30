@@ -1,73 +1,90 @@
 # Phosphor Drivers
 
-Drivers as a wizard: NVIDIA, Secure Boot keys and Wi-Fi/Bluetooth firmware, with a way back if the screen goes black.
+<img src="data/icons/hicolor/256x256/apps/io.github.the_cate_tech.PhosphorDrivers.png" width="112" align="right" alt="">
 
-> **Status: planning.** No code yet. This repo holds the goals, decisions and plans so the idea is fully written down before development starts. Part of the [Phosphor suite](https://github.com/The-Cate-Tech/phosphor-suite) by Cate-Tech.
+Sets up the NVIDIA driver on Rocky Linux 10, or shows you how, with a way back if the screen stays black. Part of the [Phosphor suite](https://github.com/The-Cate-Tech/phosphor-suite) by Cate-Tech.
 
-## End goal
+![What's in your PC, and what to do about it](docs/screenshots/overview.png)
 
-Getting a graphics card, Wi-Fi or Bluetooth working on Rocky/RHEL becomes a guided wizard with a guaranteed way back, so nobody quits Linux over a black screen or a Secure Boot key.
+## What it does
 
-## What it will do
+- **Notices** when an NVIDIA card has no driver, and asks once after you log in: set it up for me, show me how, or not now.
+- **Set it up for me:** shows every step, asks for your password, does it.
+- **Show me how:** the same steps as commands to copy, each with what it does and why.
+- **Makes a way back first.** "Safe Graphics" in the start list starts without NVIDIA's driver, so there's always a picture.
+- **Helps with Secure Boot.** It stays on. The steps for the blue screen are on your phone by QR code, because no app can help while the PC restarts.
+- **Looks after the restart** whether it worked, and tells you if an update breaks it later: which kernel still works, with one button to start that one.
+- **Takes the driver out again.**
+- Shows which card drives your screen and which is free for AI or video, and how Wi-Fi, network, Bluetooth and sound are doing.
+- Has a terminal mode without GTK. No telemetry, no account, nothing keeps running.
 
-- Safe Graphics entry: before any GPU driver change, add a boot entry (via grubby) using the current working kernel with `nomodeset`, so a black screen is always recoverable from the boot menu.
-- Pre-boot guide on the phone. The Secure Boot MOK enrollment happens on a blue screen before Linux starts, where no app can help. Drivers shows the steps as a QR code, or sends them to Phosphor Link, so they're on the phone during reboot. It never sends the MOK password; the user chooses that and types it themselves.
-- Honest matching: hardware is read from PCI/USB IDs and matched against a hand-written table per distro version. If a combination isn't in the table, the app says so instead of guessing.
-- Multi-GPU aware: shows which GPU drives the display and which runs compute (for example a 4070 Ti Super plus a 3050), and later mixed NVIDIA + AMD setups.
+## Which cards
 
-## First release (v0.1)
-
-- A hardware inventory (lspci/lsusb plus the kernel module in use) and status per device: working, missing driver, or firmware missing.
-- NVIDIA on Rocky 10: detect Secure Boot state, propose the supported install path for this exact release, handle the MOK, verify after reboot (nvidia-smi plus the module loaded).
-- A "last known good" record: the kernel and driver pair that worked.
-- All installs shown as commands first, journaled, and undo-able where the package manager allows.
-
-See [ROADMAP.md](ROADMAP.md) for what comes after.
-
-## How it fits the suite
-
-Group: **Newcomer rescue**.
-
-- petra-setup (first run; mixed-GPU module)
-- Doctor (GPU rules)
-- Phosphor Link (pre-boot MOK guide on the phone)
-- Phosphor (multi-GPU awareness)
-
-Every Phosphor app follows the same rules: zero telemetry, works fully without AI, a local model may only propose and a person approves, GPL-3.0-or-later, RHEL/Rocky 10+ first.
-
-## Where things will live
-
-| What | Where |
+| Card | Driver |
 |---|---|
-| Settings | `~/.config/phosphor-drivers/` |
-| App data and the change journal | `~/.local/share/phosphor-drivers/journal.jsonl` |
-| Cache (safe to delete) | `~/.cache/phosphor-drivers/` |
-| Phosphor bus socket (off by default) | `$XDG_RUNTIME_DIR/phosphor-drivers.sock` (mode 0600) |
-| polkit actions | `io.github.the_cate_tech.PhosphorDrivers.<job>`, one per job, in `/usr/share/polkit-1/actions/io.github.the_cate_tech.PhosphorDrivers.policy` |
-| Last-known-good record | `/var/lib/phosphor-drivers/last-good.json` (written by the helper) |
-| Hardware tables (shipped) | `/usr/share/phosphor-drivers/tables/<distro>-<version>.toml` |
+| GeForce GTX 16, RTX 20, 30, 40, 50 and their workstation cousins | The current one, with NVIDIA's open kernel part |
+| GeForce GTX 750 to 10 | 580, NVIDIA's last for them |
+| Older | None on Rocky 10. The basic driver stays, and the app says so |
+| Not in the list yet | The app says so and doesn't guess |
 
-## Identity
+The list is made from NVIDIA's own. Two cards that need different drivers can't run together; the app says that too.
 
-- Command: `phosphor-drivers`
-- App ID: `io.github.the_cate_tech.PhosphorDrivers`
-- Repo: `The-Cate-Tech/phosphor-drivers`
+## What it can't do
+
+- Other systems than Rocky Linux 10 on ordinary PCs (x86_64). It still shows what's in the PC there.
+- Change a driver that came from somewhere else (NVIDIA's own packages, RPM Fusion, a file from NVIDIA's website). It recognises them, says how they're doing, and leaves them alone.
+- Install Wi-Fi or Bluetooth firmware. It only shows what's missing.
+- Promise that a new kernel always has a driver at once. After a new point release, ELRepo can need some days. The app warns before the restart and offers the kernel that works.
+
+## Install
+
+```bash
+sudo dnf install https://the-cate-tech.github.io/phosphor-packages/phosphor-repo.rpm
+sudo dnf install phosphor-drivers
+```
+
+## In the terminal
+
+```
+phosphor-drivers status             how the graphics driver is doing
+phosphor-drivers list               the cards and devices in this PC
+phosphor-drivers setup              set it up: shows every step, then asks
+phosphor-drivers how                the same steps, to type yourself
+phosphor-drivers remove             take the driver out again
+phosphor-drivers use-kernel NAME    start this kernel from now on
+```
+
+`phosphor-drivers --help` has the rest.
+
+## Where the driver comes from
+
+NVIDIA's driver isn't in this app. It comes from [ELRepo](https://elrepo.org), ready built and signed for Rocky's kernels, with a few small parts from EPEL. Rocky offers both sources itself. It has NVIDIA's own licence, which the app shows before it installs anything. Why ELRepo: [DECISIONS.md](DECISIONS.md), D12.
+
+NVIDIA and GeForce are trademarks of NVIDIA Corporation, which has nothing to do with this app.
+
+## Build
+
+```bash
+make && make test
+sudo make install
+```
+
+Needs Rust 1.92 and the development packages of GTK 4.14 and libadwaita 1.5.
+
+`PHOSPHOR_DRIVERS_DEMO=missing phosphor-drivers` shows a made-up PC and changes nothing. Also: `installed`, `working`, `broken`, `safe`, `older`.
+
+## With Phosphor Local AI
+
+Off until you allow it: `phosphor-drivers link on`. Then Local AI, or another program that runs local models, can read what's in the PC and how the driver is doing, and put the setup on your screen. It can't install or change anything, and it doesn't choose the driver; the list does.
+
+## AI assistance
+
+The code, documents and icon were written with Claude Opus 5.6 (Anthropic), to Dennis Godowsky's design and decisions. The tests in [TESTING.md](TESTING.md) were run by Claude in containers and virtual machines, without an NVIDIA card. The app itself contains no AI.
 
 ## Docs
 
-| File | What's in it |
-|---|---|
-| [ROADMAP.md](ROADMAP.md) | v0.1 scope, what comes later, milestones |
-| [DECISIONS.md](DECISIONS.md) | Every decision so far, numbered, with the reason |
-| [ARCHITECTURE.md](ARCHITECTURE.md) | Stack, parts, paths, how Phosphor connects |
-| [OPEN-QUESTIONS.md](OPEN-QUESTIONS.md) | What must be decided before code |
-| [LICENSING.md](LICENSING.md) | Licence, every dependency and how it's used |
-| [PRIVACY.md](PRIVACY.md) | Exactly what touches the network, and what never does |
-| [TESTING.md](TESTING.md) | The manual and CI test plan |
-| [docs/HANDOFF.md](docs/HANDOFF.md) | The original planning brief, kept as written |
-| [docs/ICON.md](docs/ICON.md) | Icon spec |
-| [CHANGELOG.md](CHANGELOG.md), [TRADEMARKS.md](TRADEMARKS.md) | History, name and icon rules |
+[Changelog](CHANGELOG.md), [Decisions](DECISIONS.md), [Architecture](ARCHITECTURE.md), [Privacy](PRIVACY.md), [Security](SECURITY.md), [Testing](TESTING.md), [Licensing](LICENSING.md), [Roadmap](ROADMAP.md), [Open questions](OPEN-QUESTIONS.md)
 
 ## Licence
 
-GPL-3.0-or-later. Copyright (C) 2026 Dennis Walter Godowsky. See [LICENSE](LICENSE) and [LICENSING.md](LICENSING.md).
+GPL-3.0-or-later. Copyright (C) 2026 Dennis Walter Godowsky. See [LICENSE](LICENSE) and [TRADEMARKS.md](TRADEMARKS.md).

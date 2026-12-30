@@ -1,0 +1,2 @@
+# Looks once after every start, then ends. Off: sudo systemctl disable phosphor-drivers-check
+enable phosphor-drivers-check.service

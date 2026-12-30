@@ -1,7 +1,14 @@
 # Phosphor Drivers: Privacy
 
-- **Telemetry:** none. No analytics, no crash reporter, no update pings.
-- **Network:** Only the package manager's own downloads from the distro or vendor repos the user approves. Drivers itself has no network code.
-- **AI:** off by default. When on, it talks only to a model on this machine (loopback llama-server or a running Phosphor). Its output is labelled as AI.
-- **Proof:** CI runs `phosphor-drivers --selftest` and the main flows inside `unshare -rn` (no network at all), so the offline claim is tested, not just stated.
-- **Your data:** stays in the paths listed in [ARCHITECTURE.md](ARCHITECTURE.md). Deleting those folders removes everything the app stored.
+- **Telemetry:** none. No analytics, no crash reporter. Nothing keeps running.
+- **Network:** this app has no network code. dnf uses the network, and only when you start it from here:
+  - Setting up or taking out the driver: Rocky's servers, ELRepo and EPEL.
+  - "Check for updates" (the version at the bottom left): the Phosphor repository.
+- **After a setup**, ELRepo and EPEL are among your software sources, so dnf asks them for updates like it asks Rocky. Their settings contain `countme=1`: once a week, dnf tells them that one more PC uses them, without an ID. To stop that, set it to 0 in `/etc/yum.repos.d/elrepo.repo` and `epel.repo`.
+- **NVIDIA's driver** is NVIDIA's own software, with its own terms. This app doesn't change it.
+- **AI:** none inside. Phosphor Link is off by default, stays on this PC, and gives out which cards and devices are in it and how their drivers are doing. No serial numbers, names or addresses. If your model runs on another PC, that PC gets these answers.
+- **The QR code** holds the steps for the restart as plain text. No password, nothing about your PC.
+- **The password for the blue screen** isn't stored or logged.
+- **Proof:** CI runs `phosphor-drivers --selftest` with networking removed (`unshare -rn`).
+
+What is kept, and where: [ARCHITECTURE.md](ARCHITECTURE.md). Nothing in it is private; it's which kernel and driver worked, and what this app changed.

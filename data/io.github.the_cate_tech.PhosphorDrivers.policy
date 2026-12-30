@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+  "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!--
+  Phosphor Drivers' helper: one action per job. pkexec picks the action by the program and
+  its first argument (exec.argv1). Every one needs an administrator's password, every time.
+-->
+<policyconfig>
+  <vendor>Cate-Tech</vendor>
+  <vendor_url>https://github.com/The-Cate-Tech/phosphor-drivers</vendor_url>
+  <icon_name>io.github.the_cate_tech.PhosphorDrivers</icon_name>
+  <action id="io.github.the_cate_tech.PhosphorDrivers.setup">
+    <description>Set up the NVIDIA driver</description>
+    <message>Phosphor Drivers needs your permission to set up NVIDIA's driver.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/phosphor-drivers-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">setup</annotate>
+  </action>
+  <action id="io.github.the_cate_tech.PhosphorDrivers.trust">
+    <description>Hand over the driver's Secure Boot key</description>
+    <message>Phosphor Drivers needs your permission to hand over the driver's Secure Boot key.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/phosphor-drivers-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">trust</annotate>
+  </action>
+  <action id="io.github.the_cate_tech.PhosphorDrivers.safe-graphics">
+    <description>Change the Safe Graphics entry</description>
+    <message>Phosphor Drivers needs your permission to change the Safe Graphics entry in the start list.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/phosphor-drivers-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">safe-graphics</annotate>
+  </action>
+  <action id="io.github.the_cate_tech.PhosphorDrivers.remove">
+    <description>Take the NVIDIA driver out</description>
+    <message>Phosphor Drivers needs your permission to take NVIDIA's driver out.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/phosphor-drivers-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">remove</annotate>
+  </action>
+  <action id="io.github.the_cate_tech.PhosphorDrivers.use-kernel">
+    <description>Choose which kernel starts</description>
+    <message>Phosphor Drivers needs your permission to choose which kernel starts.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/phosphor-drivers-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">use-kernel</annotate>
+  </action>
+</policyconfig>

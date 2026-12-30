@@ -1,0 +1,25 @@
+[workspace]
+resolver = "2"
+members = ["crates/drivers-core", "crates/phosphor-drivers", "crates/phosphor-drivers-helper"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+authors = ["Dennis Walter Godowsky"]
+license = "GPL-3.0-or-later"
+repository = "https://github.com/The-Cate-Tech/phosphor-drivers"
+rust-version = "1.92"
+
+[workspace.dependencies]
+drivers-core = { path = "crates/drivers-core", version = "0.1.0" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+libc = "0.2"
+qrcodegen = "1.8"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = true

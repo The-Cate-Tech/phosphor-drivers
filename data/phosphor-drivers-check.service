@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Looks once after every start: does the NVIDIA driver run, and is the way back still good?
+# It ends by itself. Nothing stays running.
+[Unit]
+Description=Phosphor Drivers: look how the graphics driver started
+Documentation=man:phosphor-drivers(1)
+After=multi-user.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/phosphor-drivers-helper boot-check
+StandardOutput=null
+StandardError=journal
+Nice=10
+ProtectHome=yes
+PrivateTmp=yes
+RestrictAddressFamilies=AF_UNIX AF_NETLINK
+
+[Install]
+WantedBy=multi-user.target

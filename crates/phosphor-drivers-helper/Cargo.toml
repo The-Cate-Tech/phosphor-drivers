@@ -1,0 +1,14 @@
+[package]
+name = "phosphor-drivers-helper"
+description = "The part of Phosphor Drivers that runs as root, one job at a time"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+drivers-core.workspace = true
+serde_json.workspace = true
+libc.workspace = true

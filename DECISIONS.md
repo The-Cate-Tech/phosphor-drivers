@@ -45,3 +45,67 @@ Rust + GTK4/libadwaita, plus a polkit helper.
 ### D11. A command-line front end
 
 `phosphor-drivers` has a plain-text CLI on the same engine as the window, for scripting, SSH and headless use.
+
+### D12. The driver comes from ELRepo (2026-12-29)
+
+Answers the first open question. Three ways were looked at on Rocky 10.3:
+
+| | ELRepo | NVIDIA's own source | RPM Fusion |
+|---|---|---|---|
+| Kernel part | Ready built, signed | Built on your PC by DKMS, again after every kernel update | No NVIDIA driver for 10 found |
+| Secure Boot | One key, confirmed once | A key made on the PC, confirmed once | |
+| Also needs | EPEL | EPEL, CRB, a compiler, kernel headers | |
+| Older cards (GTX 750 to 10) | 580 | Not found for 10 | |
+| Newest version | 595.112.13 | 620.70.10 | |
+
+ELRepo wins for the people this app is for: nothing to compile, so nothing that can fail to compile, a driver for older cards, and it works with Secure Boot. In a test, installing from NVIDIA's source reported success although no kernel part had been built. The price is a version that isn't the very newest, and trust in one more signing key (SECURITY.md).
+
+Phosphor Petra Installer uses NVIDIA's source when Secure Boot is off and ELRepo when it's on. Drivers recognises both.
+
+### D13. One way, not a choice (2026-12-29)
+
+Drivers sets up ELRepo's packages only. A driver from anywhere else is recognised, judged and left alone, and two are never mixed. A card that only NVIDIA's source supports gets told so, with a link to Rocky's own guide.
+
+### D14. The card list is made from NVIDIA's, and built in (2026-12-29)
+
+Changes the plan of a hand-written table per release. NVIDIA ships `supported-gpus.json` with each driver under a licence that allows changed copies. `scripts/make-cards.py` turns three of them into one list. It's part of the program, so the root helper can't be fed another. A card that isn't in it gets no guess.
+
+### D15. Both ways show the same steps (2026-12-29)
+
+Dennis asked for two ways: the app does it, or it explains how. Both come from one plan (`plan.rs`), so what you read is what happens.
+
+### D16. It asks after you log in, rarely (2026-12-29)
+
+A small program looks at the PC 12 seconds after login and is gone again, unless a card has no driver, a driver stopped working, or a setup has just been finished by a restart. "Not now" is good for a week. A problem is shown once per kernel. Settings switches it off.
+
+### D17. Safe Graphics is a copy of the running kernel's entry (2026-12-29)
+
+Made before anything else, with `nomodeset` and the drivers kept out. It has its own file next to Rocky's rescue entry, so it sorts last and never becomes the usual start. (Its name has no dashes after the `0-`. With dashes, GRUB sorted it first; found by looking at a real start list.) The look after each start moves it to the running kernel when updates have removed the one it used. After a setup, the start list shows for ten seconds, once.
+
+### D18. The password for the blue screen (2026-12-29)
+
+The person makes it up. The app asks for 8 to 16 characters and recommends digits, because the blue screen may not know the keyboard's layout. It's passed on, never kept.
+
+### D19. The QR code is plain text (2026-12-29)
+
+It holds the steps themselves, so the phone needs no internet and no app. No password, nothing about the PC.
+
+### D20. "Video on the card" is part of the setup (2026-12-29)
+
+`libva-nvidia-driver` from EPEL, small, on by default, with a switch. Without it, browsers and players don't use the card for video.
+
+### D21. The terminal program links no GTK (2026-12-29)
+
+Same as Doctor and Rewind. A black screen is when it's needed.
+
+### D22. RPM only in 0.1 (2026-12-29)
+
+A setup needs a root helper, which an AppImage or Flatpak can't install. Narrows D5.
+
+### D23. Not part of Petra Setup's first run yet (2026-12-29)
+
+The second open question stays with Dennis; see OPEN-QUESTIONS.md. Until then Drivers is its own package and asks by itself.
+
+### D24. Taking the driver out never takes a kernel along (2026-12-29)
+
+The driver can bring a newer kernel. dnf then counts that kernel's modules as the driver's leftovers and removes them with it, which leaves a kernel that starts without Wi-Fi and much else. Found in a test. Every installed kernel is marked as wanted before the setup ends and before a removal starts.

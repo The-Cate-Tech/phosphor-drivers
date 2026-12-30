@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.the_cate_tech.PhosphorDrivers</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <name>Phosphor Drivers</name>
+  <summary>Set up the NVIDIA driver, safely</summary>
+  <developer id="io.github.the_cate_tech">
+    <name>Dennis Godowsky (Cate-Tech)</name>
+  </developer>
+  <description>
+    <p>
+      An NVIDIA card in your PC, but games are slow and video or AI programs can't use it?
+      Drivers notices when NVIDIA's driver is missing, and either sets it up for you or
+      shows you how to do it yourself, command by command.
+    </p>
+    <ul>
+      <li>Finds the driver that fits your card from a list, and says so when it doesn't know</li>
+      <li>Shows every step before anything happens</li>
+      <li>Adds "Safe Graphics" to the start list first, so a black screen is never the end</li>
+      <li>Walks you through Secure Boot's blue screen, with the steps on your phone by QR code</li>
+      <li>Looks after the restart whether it worked, and tells you if an update breaks it later</li>
+      <li>Shows which card drives your screen and which is free for AI or video</li>
+      <li>Takes the driver out again if you change your mind</li>
+      <li>Works in a text console too</li>
+    </ul>
+    <p>
+      Sets up the driver on Rocky Linux 10. NVIDIA's driver isn't part of this app: it comes
+      from ELRepo and has its own licence. No account and no telemetry. NVIDIA and GeForce are
+      trademarks of NVIDIA Corporation, which has nothing to do with this app.
+    </p>
+  </description>
+  <launchable type="desktop-id">io.github.the_cate_tech.PhosphorDrivers.desktop</launchable>
+  <provides>
+    <binary>phosphor-drivers</binary>
+  </provides>
+  <url type="homepage">https://github.com/The-Cate-Tech/phosphor-drivers</url>
+  <url type="bugtracker">https://github.com/The-Cate-Tech/phosphor-drivers/issues</url>
+  <url type="vcs-browser">https://github.com/The-Cate-Tech/phosphor-drivers</url>
+  <content_rating type="oars-1.1"/>
+  <requires>
+    <display_length compare="ge">360</display_length>
+  </requires>
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+    <control>touch</control>
+  </supports>
+  <screenshots>
+    <screenshot type="default">
+      <caption>What's in your PC, and what to do about it</caption>
+      <image type="source" width="880" height="740">https://raw.githubusercontent.com/The-Cate-Tech/phosphor-drivers/main/docs/screenshots/overview.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Every step before anything happens</caption>
+      <image type="source" width="880" height="740">https://raw.githubusercontent.com/The-Cate-Tech/phosphor-drivers/main/docs/screenshots/setup.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Or do it yourself, with every command explained</caption>
+      <image type="source" width="880" height="740">https://raw.githubusercontent.com/The-Cate-Tech/phosphor-drivers/main/docs/screenshots/how.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>The way through the restart, for your phone too</caption>
+      <image type="source" width="880" height="740">https://raw.githubusercontent.com/The-Cate-Tech/phosphor-drivers/main/docs/screenshots/restart.png</image>
+    </screenshot>
+  </screenshots>
+  <branding>
+    <color type="primary" scheme_preference="light">#8ff0b5</color>
+    <color type="primary" scheme_preference="dark">#17613c</color>
+  </branding>
+  <releases>
+    <release version="0.1.0" date="2026-12-29">
+      <description>
+        <p>First release: notices an NVIDIA card without a driver, sets it up or shows how, handles Secure Boot, keeps a way back, checks after the restart, and shows the other devices and their drivers.</p>
+      </description>
+    </release>
+  </releases>
+</component>

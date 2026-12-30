@@ -1,46 +1,36 @@
 # Phosphor Drivers: Architecture
 
-Planned design. Nothing here is built yet; update this file as code lands.
-
-## Stack
-
-Rust + GTK4/libadwaita, plus a polkit helper.
-
 ## Parts
 
-- **Window** (`phosphor-drivers`): GTK4/libadwaita in the Phosphor Modern look.
-- **CLI** (`phosphor-drivers <command>`): plain text on the same engine. `--selftest`, `--tool-schema`, `--version` always exist.
-- **Engine**: the deterministic core. Everything the app knows comes from here, never from a model.
-- **Helper** (`phosphor-drivers-helper`): the only part that runs as root, started by polkit for one narrow job at a time. Each job is journaled.
-- **Bus** (off by default): JSON lines over `$XDG_RUNTIME_DIR/phosphor-drivers.sock`. `phosphor-drivers --tool-schema` prints OpenAI-style function definitions so Phosphor or any local model runner can find the tools.
+| Part | What |
+|---|---|
+| `crates/drivers-core` | The engine. `facts.rs` reads the PC, `cards.rs` knows what each NVIDIA card needs, `judge.rs` turns that into one verdict, `plan.rs` makes the steps, `safe.rs` writes the start list's entry, `state.rs` is root's notes, `demo.rs` has made-up PCs for tests and pictures |
+| `crates/phosphor-drivers-helper` | The only part that runs as root: `setup`, `trust`, `safe-graphics`, `remove`, `use-kernel`, and `boot-check` for systemd |
+| `crates/phosphor-drivers` | The terminal program (`main.rs`, no GTK), the window (`gui/`), and what they share: `runner.rs` (asks for permission), `notice.rs` (when to say something), `connector.rs` and `bus.rs` (Phosphor Link) |
+| `scripts/make-cards.py` | Makes `cards.tsv` from NVIDIA's lists |
 
-## Where things will live
+## How a setup goes
+
+1. Your account reads the PC and makes a plan. You read it and say yes.
+2. polkit asks for a password. The helper reads the PC and makes the plan again. Not the same: it stops.
+3. Safe Graphics goes into the start list.
+4. ELRepo's and EPEL's release packages are installed from Rocky, and their signing keys are compared with the ones in this program.
+5. dnf installs the driver. The helper looks whether it fits the newest kernel.
+6. With Secure Boot on, the key is handed to the firmware's waiting list with `mokutil`.
+7. You restart and say yes on the blue screen. `phosphor-drivers-check.service` looks how it went.
+
+## Files
 
 | What | Where |
 |---|---|
-| Settings | `~/.config/phosphor-drivers/` |
-| App data and the change journal | `~/.local/share/phosphor-drivers/journal.jsonl` |
-| Cache (safe to delete) | `~/.cache/phosphor-drivers/` |
-| Phosphor bus socket (off by default) | `$XDG_RUNTIME_DIR/phosphor-drivers.sock` (mode 0600) |
-| polkit actions | `io.github.the_cate_tech.PhosphorDrivers.<job>`, one per job, in `/usr/share/polkit-1/actions/io.github.the_cate_tech.PhosphorDrivers.policy` |
-| Last-known-good record | `/var/lib/phosphor-drivers/last-good.json` (written by the helper) |
-| Hardware tables (shipped) | `/usr/share/phosphor-drivers/tables/<distro>-<version>.toml` |
+| Settings, and which notices were seen | `~/.config/phosphor-drivers/settings.json` |
+| What the setup installed | `/var/lib/phosphor-drivers/setup.json` |
+| Kernel and driver that last worked | `/var/lib/phosphor-drivers/last-good.json` |
+| What was seen at the last start | `/var/lib/phosphor-drivers/boot.json` |
+| Every change | `/var/lib/phosphor-drivers/journal.jsonl` |
+| Safe Graphics | `/boot/loader/entries/<machine>-0-phosphor_safe_graphics.conf` |
+| The look after logging in | `/etc/xdg/autostart/io.github.the_cate_tech.PhosphorDrivers.Notice.desktop` |
 
-## Phosphor and local models
+## Phosphor Link
 
-- The model explains the device list ("your 3050 has no display attached, it's compute only") and answers "do I need this?" It never picks the driver. The table does.
-- Bus tools: `inventory`, `status`, `propose_install`, `safe_graphics_status`.
-- Fence: never change the bootloader or install packages without approval.
-
-Planned bus tools: `inventory`, `status`, `propose_install`, `safe_graphics_status`.
-
-**Fence:** never change the bootloader or install packages without approval.
-
-The model transport is a loopback llama-server or a running Phosphor, both off by default. Models are user-loaded GGUFs and never bundled.
-
-## Suite connections
-
-- petra-setup (first run; mixed-GPU module)
-- Doctor (GPU rules)
-- Phosphor Link (pre-boot MOK guide on the phone)
-- Phosphor (multi-GPU awareness)
+`/usr/share/phosphor/tools/phosphor-drivers.json` tells Local AI that Drivers is here; `phosphor-drivers call TOOL JSON` answers. Off until `phosphor-drivers link on`. A window that's open listens on `$XDG_RUNTIME_DIR/phosphor-drivers.sock` (0600), so `call propose_install` can use it. Tools: `inventory`, `status`, `propose_install`, `safe_graphics_status`. The contract is `docs/CONNECTOR.md` in phosphor-doctor.
