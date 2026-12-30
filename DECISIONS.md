@@ -46,21 +46,23 @@ Rust + GTK4/libadwaita, plus a polkit helper.
 
 `phosphor-drivers` has a plain-text CLI on the same engine as the window, for scripting, SSH and headless use.
 
-### D12. The driver comes from ELRepo (2026-12-29)
+### D12. The driver comes from ELRepo, until Dennis has chosen (2026-12-29)
 
-Answers the first open question. Three ways were looked at on Rocky 10.3:
+**Not settled.** On the same evening Dennis agreed in another chat to NVIDIA's own source. That advice said nobody offers ready-built, signed drivers for Rocky. ELRepo does, so the question goes back to him with both sides on the table (OPEN-QUESTIONS.md). 0.1.0 is built with ELRepo.
 
-| | ELRepo | NVIDIA's own source | RPM Fusion |
-|---|---|---|---|
-| Kernel part | Ready built, signed | Built on your PC by DKMS, again after every kernel update | No NVIDIA driver for 10 found |
-| Secure Boot | One key, confirmed once | A key made on the PC, confirmed once | |
-| Also needs | EPEL | EPEL, CRB, a compiler, kernel headers | |
-| Older cards (GTX 750 to 10) | 580 | Not found for 10 | |
-| Newest version | 595.112.13 | 620.70.10 | |
+| On Rocky 10.3 | ELRepo | NVIDIA's own source |
+|---|---|---|
+| Kernel part | Ready built and signed | Built on the PC by DKMS, again after every kernel update |
+| Secure Boot | One key, confirmed once | A key made on the PC, confirmed once |
+| Also needs | EPEL | EPEL, CRB, a compiler, kernel headers |
+| Older cards (GTX 750 to 10) | 580 | 580 |
+| Newest version | 595.112.13 | 620.70.10 |
+| After a new point release | Can take some days | Builds at once, if NVIDIA's code fits the new kernel |
+| Who stands behind it | A volunteer project | NVIDIA. Rocky's own guide uses it |
 
-ELRepo wins for the people this app is for: nothing to compile, so nothing that can fail to compile, a driver for older cards, and it works with Secure Boot. In a test, installing from NVIDIA's source reported success although no kernel part had been built. The price is a version that isn't the very newest, and trust in one more signing key (SECURITY.md).
+For ELRepo: nothing to compile, so nothing that can fail to compile on a newcomer's PC. Against it: not the very newest version, a wait after point releases, and trust in a volunteer project's signing key (SECURITY.md).
 
-Phosphor Petra Installer uses NVIDIA's source when Secure Boot is off and ELRepo when it's on. Drivers recognises both.
+No NVIDIA driver for 10 was found at RPM Fusion. Phosphor Petra Installer uses NVIDIA's source when Secure Boot is off and ELRepo when it's on. Drivers recognises both.
 
 ### D13. One way, not a choice (2026-12-29)
 

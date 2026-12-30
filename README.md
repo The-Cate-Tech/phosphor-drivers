@@ -58,7 +58,7 @@ phosphor-drivers use-kernel NAME    start this kernel from now on
 
 ## Where the driver comes from
 
-NVIDIA's driver isn't in this app. It comes from [ELRepo](https://elrepo.org), ready built and signed for Rocky's kernels, with a few small parts from EPEL. Rocky offers both sources itself. It has NVIDIA's own licence, which the app shows before it installs anything. Why ELRepo: [DECISIONS.md](DECISIONS.md), D12.
+NVIDIA's driver isn't in this app. It comes from [ELRepo](https://elrepo.org), ready built and signed for Rocky's kernels, with a few small parts from EPEL. Rocky offers both sources itself. It has NVIDIA's own licence, which the app shows before it installs anything. Why ELRepo, and what speaks against it: [DECISIONS.md](DECISIONS.md), D12.
 
 NVIDIA and GeForce are trademarks of NVIDIA Corporation, which has nothing to do with this app.
 
