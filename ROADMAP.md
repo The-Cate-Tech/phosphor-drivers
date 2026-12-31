@@ -19,6 +19,7 @@ Getting a graphics card, Wi-Fi or Bluetooth working on Rocky/RHEL becomes a guid
 - Offer a Rewind restore point before the setup.
 - Phosphor Help: the ids in ARCHITECTURE.md are made for it.
 - Touchpads and capture cards.
+- Names a newcomer recognises: a part that only calls itself "Wireless_Device" should show its maker, and a name that lists several products should be shorter. Seen on the first real PC.
 
 ## Later
 

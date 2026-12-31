@@ -93,7 +93,7 @@ Off until you allow it: `phosphor-drivers link on`. Then Local AI, or another pr
 
 ## AI assistance
 
-The code, documents and icon were written with Claude Opus 5.6 (Anthropic), to Dennis Godowsky's design and decisions. The tests in [TESTING.md](TESTING.md) were run by Claude in containers and virtual machines, without an NVIDIA card. The app itself contains no AI.
+The code, documents and icon were written with Claude Opus 5.6 (Anthropic), to Dennis Godowsky's design and decisions. The tests in [TESTING.md](TESTING.md) were run by Claude in containers and virtual machines, without an NVIDIA card, except one look at Dennis's own PC, which he ran. The app itself contains no AI.
 
 ## Docs
 
