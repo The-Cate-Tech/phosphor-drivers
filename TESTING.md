@@ -15,6 +15,7 @@ Run by Dennis on his desktop with Rocky 10 and an NVIDIA driver that was already
 | `sudo dnf install --refresh phosphor-drivers` from the public Phosphor repository | Installed, and the check after each start is switched on |
 | `phosphor-drivers list` | "Everything Drivers knows about is working", with nothing it couldn't look at |
 | Found, each marked as working | RTX 4070 Ti SUPER, its sound part, MediaTek MT7921K Wi-Fi and its Bluetooth, Realtek RTL8125 network, AMD sound, a USB sound card (PCM2900C), an NVMe drive, AMD's SATA controller |
+| NVMe drives, compared with `lspci` | One in both |
 
 Seen there: the Bluetooth part calls itself "Wireless_Device", and the NVMe drive's name lists four products. Neither helps a newcomer (ROADMAP). The window, the notice after logging in and every change are still open on this PC.
 
