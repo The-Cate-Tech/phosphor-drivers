@@ -145,3 +145,7 @@ Changes D17. Updates never remove the running kernel. So after each good start t
 ### D30. Shared reading code from Phosphor Doctor (2026-12-30)
 
 `petra-checks`, pinned to one commit: reading a PC in a way that can be tested with made-up ones, the kernel's log, and taking personal details out of a report. The same words mean the same thing in Doctor, Drivers and later Help.
+
+### D31. Check for updates asks PackageKit first (2026-12-30)
+
+The suite's rule since 2026-12-30; the evidence and the options that were turned down are in SOFTWARE-MANAGERS.md in The-Cate-Tech/phosphor-packages. Found with Phosphor Mic on Rocky 10.3: `dnf check-update` run by an ordinary account skips a signed repository (the key isn't in that account's dnf cache and `--assumeno` declines it) and still exits with 0, so the button said "the newest" with an update waiting. PackageKit, the service behind GNOME Software and KDE Discover, holds the key and answers correctly for any account, whichever repository the package came from. So: `pkcon -p get-updates` first; dnf only where that can't be asked, and a repository dnf skipped is reported as "couldn't check". Never `-y`, never a key accepted, nothing installed, no forced refresh (it can ask for a password). The answer is as fresh as PackageKit's cache. To install, the button opens Discover on KDE and GNOME Software elsewhere. Known gap: Fedora Workstation 44 and later, where GNOME Software no longer uses PackageKit; nothing was tested on Fedora.
