@@ -95,6 +95,8 @@ Off until you allow it: `phosphor-drivers link on`. Then Local AI, or another pr
 
 The code, documents and icon were written with Claude Opus 5.6 (Anthropic), to Dennis Godowsky's design and decisions. The tests in [TESTING.md](TESTING.md) were run by Claude in containers and virtual machines, without an NVIDIA card, except one look at Dennis's own PC, which he ran. The app itself contains no AI.
 
+The policy for the whole suite: [AI-POLICY.md](AI-POLICY.md).
+
 ## Docs
 
 [Changelog](CHANGELOG.md), [Decisions](DECISIONS.md), [Architecture](ARCHITECTURE.md), [Privacy](PRIVACY.md), [Security](SECURITY.md), [Testing](TESTING.md), [Licensing](LICENSING.md), [Roadmap](ROADMAP.md), [Open questions](OPEN-QUESTIONS.md)
