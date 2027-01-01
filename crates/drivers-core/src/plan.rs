@@ -122,7 +122,7 @@ pub fn plan(f: &Facts, video: bool) -> Result<Plan, String> {
     if f.image {
         return Err("This system is an image that isn't changed package by package, so this app can't add a driver to it.".into());
     }
-    if f.os_id != "rocky" || f.os_version.split('.').next() != Some("10") {
+    if !f.rocky10() {
         return Err(format!(
             "This app knows the way on Rocky Linux 10. This is {}, and it doesn't guess.",
             if f.os_name.is_empty() { "another system" } else { &f.os_name }
@@ -298,6 +298,18 @@ mod tests {
         assert!(!plan(&f, true).unwrap().blocked[0].contains("dnf"));
         f.os_version = "9.6".into();
         assert!(plan(&f, true).is_err());
+    }
+
+    #[test]
+    fn systems_built_from_rocky_get_rockys_way() {
+        let mut f = demo::missing();
+        assert!(plan(&f, false).is_ok());
+        (f.os_id, f.os_like, f.os_name) = ("phosphor-os".into(), "rocky rhel centos fedora".into(), "Phosphor OS 10.3".into());
+        assert!(plan(&f, false).is_ok());
+        f.os_version = "11.0".into();
+        assert!(plan(&f, false).is_err());
+        (f.os_id, f.os_like, f.os_version) = ("almalinux".into(), "rhel centos fedora".into(), "10.3".into());
+        assert!(plan(&f, false).is_err(), "like Rocky, but not built from it");
     }
 
     #[test]

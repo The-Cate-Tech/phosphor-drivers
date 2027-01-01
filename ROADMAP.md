@@ -25,5 +25,6 @@ Getting a graphics card, Wi-Fi or Bluetooth working on Rocky/RHEL becomes a guid
 
 - Mixed NVIDIA + AMD (ROCm userspace beside the NVIDIA driver), shared with Petra Setup's mixed-GPU module.
 - Hold kernel updates until the driver supports the new kernel.
-- AlmaLinux and RHEL.
+- AlmaLinux and RHEL. Their kernels are their own builds, so ELRepo's drivers have to be tried on them first. The check is one function, `Facts::rocky10`.
+- Bazzite and other image-based systems. They don't take a driver package by package, and Bazzite brings NVIDIA's in its own image: show what works, and name the right image instead of installing.
 - The steps for the blue screen sent to Phosphor Link on the phone, next to the QR code.

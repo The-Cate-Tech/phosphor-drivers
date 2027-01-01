@@ -197,10 +197,23 @@ fn an_elrepo_driver_after_the_install() {
 #[test]
 fn other_systems_are_shown_the_way_but_not_changed() {
     let mut f = bare();
-    (f.os_id, f.os_name) = ("fedora".into(), "Fedora 45".into());
+    (f.os_id, f.os_like, f.os_name) = ("fedora".into(), String::new(), "Fedora 45".into());
     let s = scan_with(&usb(pc(), "1-3", ("045e", "028e"), "Controller", ("ff", "5d", "01"), ""), &f);
     assert!(s.parts[0].install.is_none() && s.parts[0].fixes.is_empty());
     assert!(s.blind.iter().any(|b| b.contains("Fedora 45")));
+}
+
+#[test]
+fn a_system_built_from_rocky_is_helped_like_rocky() {
+    let h = usb(pc(), "1-3", ("045e", "028e"), "Controller", ("ff", "5d", "01"), "");
+    let rocky = scan_with(&h, &bare());
+    let mut f = bare();
+    (f.os_id, f.os_like, f.os_name) = ("phosphor-os".into(), "rocky rhel centos fedora".into(), "Phosphor OS 10.3".into());
+    let ours = scan_with(&h, &f);
+    assert!(rocky.parts[0].install.is_some());
+    assert_eq!(ours.parts[0].install.is_some(), rocky.parts[0].install.is_some());
+    assert_eq!(ours.parts[0].fixes.len(), rocky.parts[0].fixes.len());
+    assert!(!ours.blind.iter().any(|b| b.contains("tables are made for")));
 }
 
 #[test]

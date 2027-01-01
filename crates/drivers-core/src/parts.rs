@@ -819,7 +819,7 @@ pub fn scan(h: &dyn Host, f: &Facts, v: &Verdict, updates: bool) -> Scan {
         kernel: Kernel::read(h, &release),
         log: seen,
         names: Names::read(h, &ids(pcis.iter().map(|p| &p.id).collect()), &ids(usbs.iter().map(|u| &u.id).collect())),
-        rocky: f.os_id == "rocky" && f.os_version.split('.').next() == Some("10"),
+        rocky: f.rocky10(),
         f,
     };
     if let Err(e) = &l.log {
@@ -830,7 +830,7 @@ pub fn scan(h: &dyn Host, f: &Facts, v: &Verdict, updates: bool) -> Scan {
     if l.kernel.is_none() {
         out.blind.push("The kernel's own list of drivers can't be read.".into());
     }
-    if f.os_version.split('.').next() != Some("10") || !["rocky", "rhel", "almalinux"].contains(&f.os_id.as_str()) {
+    if !f.rocky10() && (f.os_version.split('.').next() != Some("10") || !["rhel", "almalinux"].contains(&f.os_id.as_str())) {
         out.blind.push(format!(
             "Drivers' tables are made for Rocky and RHEL 10. This is {}, so some answers may not fit.",
             if f.os_name.is_empty() { "something else" } else { &f.os_name }

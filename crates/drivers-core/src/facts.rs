@@ -78,6 +78,8 @@ pub struct Smi {
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Facts {
     pub os_id: String,
+    /// What the system says it's built from, such as `rhel centos fedora`.
+    pub os_like: String,
     pub os_version: String,
     pub os_name: String,
     pub arch: String,
@@ -265,6 +267,11 @@ fn trust(said: &str) -> Option<Key> {
 }
 
 impl Facts {
+    /// Rocky 10, or a system that says it's built from Rocky's packages, such as Phosphor OS.
+    /// AlmaLinux and RHEL never say so: their kernels aren't Rocky's.
+    pub fn rocky10(&self) -> bool {
+        (self.os_id == "rocky" || self.os_like.split_whitespace().any(|w| w == "rocky")) && self.os_version.split('.').next() == Some("10")
+    }
     pub fn read() -> Facts {
         let os = file("/etc/os-release");
         let get = |k: &str| os.lines().find_map(|l| l.strip_prefix(k)).unwrap_or("").trim_matches('"').to_string();
@@ -325,6 +332,7 @@ impl Facts {
         let smi = running.as_ref().and_then(|_| run(&["nvidia-smi", "--query-gpu=name", "--format=csv,noheader"], Duration::from_secs(30)).ok());
         Facts {
             os_id: get("ID="),
+            os_like: get("ID_LIKE="),
             os_version: get("VERSION_ID="),
             os_name: get("PRETTY_NAME="),
             arch: std::env::consts::ARCH.into(),

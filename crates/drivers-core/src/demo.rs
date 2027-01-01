@@ -146,6 +146,7 @@ fn card(at: &str, id: &str, driver: &str, screen: bool) -> Card {
 pub fn missing() -> Facts {
     Facts {
         os_id: "rocky".into(),
+        os_like: "rhel centos fedora".into(),
         os_version: "10.3".into(),
         os_name: "Rocky Linux 10.3 (Red Quartz)".into(),
         arch: "x86_64".into(),
