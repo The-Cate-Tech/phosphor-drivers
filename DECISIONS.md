@@ -153,3 +153,7 @@ The suite's rule since 2026-12-30; the evidence and the options that were turned
 ### D32. Systems built from Rocky count as Rocky (2027-01-01)
 
 Drivers asked for `ID=rocky` in /etc/os-release. A system made of Rocky's own packages under another name, such as the planned Phosphor OS, has the same kernel, firmware and ELRepo drivers, and was refused. Now `ID_LIKE` naming `rocky` counts too: os-release has that field for exactly this. AlmaLinux and RHEL don't name Rocky there and stay as they were. It trusts what the system says about itself: one that says so and ships a kernel of its own would get drivers that don't fit, which Drivers' check against the newest kernel is there to catch.
+
+### D33. Check for updates reads the words, not the exit code (2027-01-01)
+
+The suite's rule as first written believed PackageKit's exit code. Phosphor Local AI 0.21.0 measured both programs on Rocky 10.3 and Fedora 45: `pkcon` ends with 0 when its service is gone, and with 5 both for "no updates" and for a repository it couldn't read; `dnf -q` doesn't print "Ignoring repositories"; dnf 5 marks trouble with `>>>` and names no repository. So the words are read too, `-q` is gone, and anything that isn't a clear answer is "couldn't check". The recorded answers are in the tests.

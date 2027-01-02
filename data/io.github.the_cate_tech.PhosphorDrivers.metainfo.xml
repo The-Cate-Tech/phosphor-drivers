@@ -76,6 +76,11 @@
     <color type="primary" scheme_preference="dark">#17613c</color>
   </branding>
   <releases>
+    <release version="0.2.1" date="2027-01-01">
+      <description>
+        <p>Check for updates gives a real answer: it no longer says "the newest" when nobody could look. Works on systems built from Rocky 10.</p>
+      </description>
+    </release>
     <release version="0.2.0" date="2026-12-30">
       <description>
         <p>Every part that can need a driver gets a plain answer now. Installs missing firmware, and drivers for Wi-Fi adapters and controllers. If a setup fails, everything is put back by itself.</p>

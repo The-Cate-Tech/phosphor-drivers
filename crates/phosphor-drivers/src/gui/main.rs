@@ -10,6 +10,7 @@ mod dialogs;
 mod parts;
 mod setup;
 mod theme;
+mod update_check;
 mod window;
 
 use adw::prelude::*;

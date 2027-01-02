@@ -3,7 +3,9 @@
 #
 # RPM for RHEL 10 / Rocky 10 / AlmaLinux 10. Built offline from the vendored
 # tarball, which carries this spec:
-#   rpmbuild -ta phosphor-drivers-0.2.0-vendored.tar.gz
+#   rpmbuild -ta phosphor-drivers-0.2.1-vendored.tar.gz
+# A package names the computer that built it; this says none.
+%global _buildhost localhost
 %global debug_package %{nil}
 %global app_id io.github.the_cate_tech.PhosphorDrivers
 # The window's libraries are recommended, not required: a black screen must be fixable from
@@ -11,7 +13,7 @@
 %global __requires_exclude_from ^%{_libexecdir}/phosphor-drivers-window$
 
 Name:           phosphor-drivers
-Version:        0.2.0
+Version:        0.2.1
 Release:        1%{?dist}
 Summary:        Finds what needs a driver and sets it up, with a way back
 # Drivers with its Rust crates (THIRD-PARTY.md). The card list is derived from NVIDIA's
@@ -108,6 +110,10 @@ fi
 %dir %{_sharedstatedir}/phosphor-drivers
 
 %changelog
+* Fri Jan 01 2027 Dennis Walter Godowsky - 0.2.1-1
+- Check for updates gives a real answer
+- Works on systems built from Rocky 10
+
 * Wed Dec 30 2026 Dennis Walter Godowsky - 0.2.0-1
 - An answer for every part that can need a driver, not only NVIDIA cards
 - Installs missing firmware, and drivers from ELRepo for Wi-Fi adapters and controllers
