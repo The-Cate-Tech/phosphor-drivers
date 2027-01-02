@@ -11,7 +11,7 @@ Getting a graphics card, Wi-Fi or Bluetooth working on Rocky/RHEL becomes a guid
 | 0.1 | NVIDIA on Rocky 10 with Secure Boot, Safe Graphics, the look after the restart. |
 | 0.2 (now) | An answer for every part, installs firmware and ELRepo's drivers, a report for asking for help. |
 | 0.3+ | The "Later" list, one item at a time, each with its own decision entry. |
-| 1.0 | Feature-complete for the end goal, tested on Petra and clean installs, docs current. |
+| 1.0 | Feature-complete for the end goal, tested on a real PC and clean installs, docs current. |
 
 ## Next
 

@@ -42,5 +42,5 @@ Drivers as a wizard: NVIDIA, Secure Boot keys and Wi-Fi/Bluetooth firmware, with
 
 ## Open questions for Dennis
 
-1. Which NVIDIA install route does Petra standardise on for Rocky 10? This must be decided and written in DECISIONS before code.
+1. Which NVIDIA install route do we standardise on for Rocky 10? This must be decided and written in DECISIONS before code.
 2. Should Drivers ship inside Petra Setup's first run?
